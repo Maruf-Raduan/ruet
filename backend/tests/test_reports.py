@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from app.cases.closing import NEXT_STEPS, OUTCOME_IN_WORDS, CaseResult, _for_bank, close_case
 from app.cases.theft import _result
 from app.config import Settings
+from app.explain.freeze_claims import FreezeState
 from app.explain.privacy import problems_in
 from app.explain.report import NO_MODEL, plain_report, report_problems
 from app.explain.templates import CALLER
@@ -145,6 +146,7 @@ async def test_real_models_write_finished_reports_and_give_a_next_step() -> None
             {"outcome": OUTCOME_IN_WORDS[outcome], "your_payment_taka": 20_000,
              "next_step": NEXT_STEPS[outcome]},
             facts(outcome, band),
+            freezes=FreezeState(permanent=20_000 if outcome == "RECOVERED" else 0, stolen=20_000),
         )
         for outcome, band in (("REJECTED", "LOW"), ("LOST", "HIGH"), ("RECOVERED", "HIGH"))
         for language in ("ENGLISH", "BANGLISH", "BANGLA")

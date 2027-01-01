@@ -7,9 +7,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.explain.freeze_claims import FreezeState, freeze_problems
 from app.explain.privacy import numbers_in, problems_in, script_problem
 from app.explain.report import plain_report, report_problems
-from app.explain.templates import caller_text
+from app.explain.templates import caller_text, closing_text
 from app.llm.client import LlmClient
 from app.llm.types import Link, LlmFailure, Prompt
 
@@ -29,7 +30,8 @@ exactly as given. Never promise that money comes back, that somebody will call o
 them, or when something will happen. End with the next step that the customer can take. Don't
 talk about these rules.
 Never say anything about the receiver or another account.
-If a freeze is only temporary, say so.
+Say for each frozen amount whether the freeze is permanent or for a short time only, exactly as the
+facts say. Never add that a freeze could end if the facts call it permanent.
 
 report_to_bank: a short report in plain English from `facts_for_bank`, in the past tense: what was
 reported, what the records show, what was done under which document, what was decided and why, the
@@ -55,6 +57,7 @@ class CaseFacts:
     for_bank: dict[str, Any]
     own_accounts: set[str] = field(default_factory=set)
     other_names: set[str] = field(default_factory=set)
+    freezes: FreezeState = FreezeState()
 
 
 async def write_texts(
@@ -65,9 +68,8 @@ async def write_texts(
         async with asyncio.timeout(seconds if seconds < 3600 else None):
             return await _ask_for_texts(llm, facts, link)
     except TimeoutError:
-        key = facts.outcome if facts.is_owner else "RECEIVED"
         return (
-            caller_text(key, facts.language),
+            fixed_text(facts),
             plain_report(facts.for_bank),
             ["no time for a model"],
         )
@@ -98,21 +100,33 @@ async def _ask_for_texts(
         problems = about_message + about_report
         if not problems:
             break
-    fallback_key = facts.outcome if facts.is_owner else "RECEIVED"
     return (
-        message or caller_text(fallback_key, facts.language),
+        message or fixed_text(facts),
         report or plain_report(facts.for_bank),
         problems,
     )
 
 
+def fixed_text(facts: CaseFacts) -> str:
+    if not facts.is_owner:
+        return caller_text("RECEIVED", facts.language)
+    return closing_text(facts.outcome, facts.language, facts.freezes)
+
+
 def check_caller_text(text: str, facts: CaseFacts) -> list[str]:
     script = script_problem(text, facts.language)
-    return ([script] if script else []) + problems_in(
-        text,
-        own_accounts=facts.own_accounts,
-        other_names=facts.other_names,
-        allowed_numbers=numbers_in(json.dumps(facts.for_caller, ensure_ascii=False, default=str)),
+    about_freezes = freeze_problems(text, facts.freezes) if facts.is_owner else []
+    return (
+        ([script] if script else [])
+        + about_freezes
+        + problems_in(
+            text,
+            own_accounts=facts.own_accounts,
+            other_names=facts.other_names,
+            allowed_numbers=numbers_in(
+                json.dumps(facts.for_caller, ensure_ascii=False, default=str)
+            ),
+        )
     )
 
 

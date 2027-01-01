@@ -4,12 +4,13 @@ Every action is saved before it is sent, under a key made from our run, the case
 and its purpose. Asking for the same purpose again finds the saved action.
 """
 
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import datetime
 
 from pydantic import TypeAdapter
 from sqlalchemy import select
 
+from app.actions import bank_list
+from app.actions.bank_list import Answer
 from app.cases.services import Services
 from app.city.errors import CityError, CityOutcomeUnknown, CityUnavailable
 from app.city.schemas import (
@@ -26,7 +27,6 @@ from app.city.schemas import (
 from app.models import Action, ActionStatus, Case, Run, StepStatus
 from app.records.recorder import Scope, record_step
 
-FREEZE_TAKES = timedelta(minutes=6)
 RESULT_FIELDS = ("status", "freeze_id", "kind", "renewed", "reason")
 GOOD = (ActionStatus.RUNNING, ActionStatus.DONE)
 
@@ -87,7 +87,16 @@ class Executor:
                     continue
                 if action.type == "REQUEST_FREEZE" and not await self._bank_lacks(action, now):
                     continue
+            if action.type == "REQUEST_FREEZE":
+                await self._note_sending(action, now)
             await self._send(action, now)
+
+    async def _note_sending(self, action: Action, now: datetime) -> None:
+        """Saved before a freeze is sent again. If that gets no answer either, or we stop right
+        here, only a list that was asked for after this moment counts."""
+        action.status, action.result = ActionStatus.PLANNED, {"sent_at": now.isoformat()}
+        async with self._services.sessions.begin() as session:
+            await session.merge(action)
 
     async def _send(self, action: Action, now: datetime) -> Action:
         request = _requests.validate_python(action.request)
@@ -104,7 +113,7 @@ class Executor:
             if action.type == "REQUEST_FREEZE":
                 # The bank may have it although the city shows no action. Freezing twice would
                 # take money that isn't stolen, so the action stays PLANNED until we know.
-                await self.start(ListRequests(), f"check-{action.id}-0", now)
+                await self._ask_for_list(action, now)
             else:
                 await self._save(action, now, ActionStatus.NOT_SENT)  # A repeat does no harm
         except CityError as error:
@@ -140,47 +149,32 @@ class Executor:
                 return True
         return False
 
-    async def _bank_lacks(self, action: Action, now: datetime) -> bool:
-        """Look for a freeze request without an answer in the bank's own list. True if the
-        bank never got it. If it did, take over its result."""
+    async def _others(self, action: Action) -> list[Action]:
+        """The other actions of the case, the oldest first."""
         async with self._services.sessions() as session:
-            others = list(
+            return list(
                 await session.scalars(
-                    select(Action).where(Action.case_id == self._case.id, Action.id != action.id)
+                    select(Action)
+                    .where(Action.case_id == self._case.id, Action.id != action.id)
+                    .order_by(Action.id)
                 )
             )
-        checks = [a for a in others if a.purpose.startswith(f"check-{action.id}-")]
-        done = [a for a in checks if a.status == ActionStatus.DONE]
-        if len(done) < len(checks):
-            return False  # The list is on its way
-        if not checks:
-            await self.start(ListRequests(), f"check-{action.id}-0", now)
-            return False
 
-        def same(request: dict[str, Any]) -> bool:
-            return all(request[k] == action.request[k] for k in ("account_id", "amount", "basis"))
+    async def _ask_for_list(self, action: Action, now: datetime) -> None:
+        number = len(bank_list.lists_for(action, await self._others(action)))
+        await self.start(ListRequests(), f"check-{action.id}-{number}", now)
 
-        answered = [
-            a
-            for a in others
-            if a.type == "REQUEST_FREEZE"
-            and a.status in (ActionStatus.RUNNING, ActionStatus.DONE)
-            and same(a.request)
-        ]
-        known_freezes = {(a.result or {}).get("freeze_id") for a in answered} - {None}
-        listed = [r for r in (done[-1].result or {}).get("requests", []) if same(r)]
-        if len(listed) <= len(answered):
-            return True
-        ours = next(r for r in listed if r.get("freeze_id") not in known_freezes)
-        if ours["status"] == "PENDING":
-            # The bank has it, so nothing is lost by waiting until the result is due.
-            if now - action.planned_at >= FREEZE_TAKES:
-                await self.start(ListRequests(), f"check-{action.id}-{len(checks)}", now)
-            return False
-        action.result = {k: ours[k] for k in RESULT_FIELDS if k in ours}
-        action.ready_at = now
-        await self._save(action, now, ActionStatus.DONE, note="the bank had it")
-        return False
+    async def _bank_lacks(self, action: Action, now: datetime) -> bool:
+        """Look for a freeze request without an answer in the bank's own list. True only if we
+        are sure that the bank never got it. If it did, take over its result."""
+        found = bank_list.look_up(action, await self._others(action), now)
+        if found.answer is Answer.ASK_AGAIN:
+            await self._ask_for_list(action, now)
+        elif found.answer is Answer.DECIDED:
+            action.result = {k: found.entry[k] for k in RESULT_FIELDS if k in found.entry}
+            action.ready_at = now
+            await self._save(action, now, ActionStatus.DONE, note="the bank had it")
+        return found.answer is Answer.LACKS_IT
 
     async def _save(
         self, action: Action, now: datetime, status: ActionStatus,

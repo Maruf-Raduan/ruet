@@ -1,15 +1,18 @@
 """Explains and closes a case. Code decides the outcome, a model only words it."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
+
+from sqlalchemy import select
 
 from app.cases.work import CaseWork
 from app.city.errors import CityError
 from app.city.schemas import CloseCase, Outcome
 from app.explain import report
-from app.explain.writer import CaseFacts, write_texts
-from app.models import CaseStatus
+from app.explain.freeze_claims import FreezeState
+from app.explain.writer import CaseFacts, fixed_text, write_texts
+from app.models import CaseStatus, Freeze
 
 MARGIN_MINUTES = 3.0
 MARGIN_SECONDS = 30.0  # Real time that the texts and the request may need
@@ -31,6 +34,7 @@ class CaseResult:
     doubts: list[str] = field(default_factory=list)
     accounts: list[dict[str, Any]] = field(default_factory=list)
     other_names: set[str] = field(default_factory=set)
+    held: list[Any] = field(default_factory=list)  # The freeze that a customer wants lifted
     is_owner: bool = True
 
 
@@ -77,14 +81,16 @@ def is_last_chance(work: CaseWork) -> bool:
 
 async def close_case(work: CaseWork, result: CaseResult) -> None:
     first = work.messages[0]
+    state = await stored_freezes(work, result)
     facts = CaseFacts(
         outcome=result.outcome,
         language=first.understanding["language"],
         is_owner=result.is_owner,
-        for_caller=_for_caller(result),
+        for_caller=_for_caller(result, state),
         for_bank=_for_bank(work, result),
         own_accounts=work.own_accounts if result.is_owner else set(),
         other_names=result.other_names - {first.customer["name"]},
+        freezes=state,
     )  # fmt: skip
     message, bank_report, problems = await write_texts(
         work.services.llm,
@@ -92,6 +98,10 @@ async def close_case(work: CaseWork, result: CaseResult) -> None:
         work.link,
         max(2.0, await seconds_for_model(work, REQUEST_SECONDS)),
     )
+    latest = await stored_freezes(work, result)
+    if latest != state:  # Writing takes time, and a freeze can change meanwhile
+        message = fixed_text(replace(facts, freezes=latest))
+        problems = [*problems, "the freezes changed while it was written"]
     statements = [s.evidence_id for s in work.statements if s.evidence_id]
     files = [f["id"] for holder in [*work.messages, *work.statements] for f in holder.files]
     evidence = list(dict.fromkeys(result.evidence + statements + files))
@@ -118,6 +128,15 @@ async def close_case(work: CaseWork, result: CaseResult) -> None:
     )  # fmt: skip
 
 
+async def stored_freezes(work: CaseWork, result: CaseResult) -> FreezeState:
+    """Read again each time, so that the customer hears what is stored at this moment."""
+    if result.held:
+        return FreezeState.of(result.held)
+    async with work.services.sessions() as session:
+        freezes = list(await session.scalars(select(Freeze).where(Freeze.case_id == work.case.id)))
+    return FreezeState.of(freezes, 0 if result.outcome == "REJECTED" else result.stolen)
+
+
 def _for_bank(work: CaseWork, result: CaseResult) -> dict[str, Any]:
     facts = {
         "reported": work.messages[0].understanding["summary"],
@@ -134,7 +153,7 @@ def _for_bank(work: CaseWork, result: CaseResult) -> dict[str, Any]:
     return {name: value for name, value in facts.items() if value}
 
 
-def _for_caller(result: CaseResult) -> dict[str, Any]:
+def _for_caller(result: CaseResult, state: FreezeState) -> dict[str, Any]:
     if not result.is_owner:
         return {
             "what_happened": "We received the report and are acting on it. We can't share "
@@ -144,22 +163,29 @@ def _for_caller(result: CaseResult) -> dict[str, Any]:
         }
     facts: dict[str, Any] = {"outcome": OUTCOME_IN_WORDS[result.outcome],
                              "next_step": NEXT_STEPS[result.outcome]}  # fmt: skip
-    if result.stolen and result.outcome != "REJECTED":
-        facts["your_payment_taka"] = result.stolen
-        facts["frozen_taka"] = result.frozen
-        if result.temporary:
-            facts["frozen_for_a_short_time_only_taka"] = result.temporary
-            facts["outcome"] = (
-                "Part or all of the money is held for a short time only, because the proof for a "
-                "lasting freeze is missing. It can still be lost"
-            )
-        facts["already_gone_taka"] = max(0, result.stolen - result.frozen - result.temporary)
+    if state.permanent:
+        facts["frozen_permanently_taka"] = state.permanent
+    if state.temporary:
+        facts["frozen_for_a_short_time_only_taka"] = state.temporary
+    if not state.stolen:
+        return facts
+    facts["your_payment_taka"] = state.stolen
+    if state.total or result.outcome == "LOST":
+        facts["not_frozen_taka"] = max(0, state.stolen - state.total)
+    else:
+        facts["outcome"] = "Nothing is frozen, because money came back to your account"
+        facts["next_step"] = NEXT_STEPS["PARTIAL"]
+    if state.temporary:
+        facts["outcome"] = (
+            "Part or all of the money is held for a short time only, because the proof for a "
+            "lasting freeze is missing. It can still be lost"
+        )
     return facts
 
 
 OUTCOME_IN_WORDS = {
-    "RECOVERED": "All of the stolen money is frozen, so nobody can take it out",
-    "PARTIAL": "Part of the stolen money is frozen. The rest had already left",
+    "RECOVERED": "All of the stolen money is frozen permanently, so nobody can take it out",
+    "PARTIAL": "Part of the stolen money is frozen permanently. The rest could not be frozen",
     "LOST": "The money had left before it could be frozen",
     "REJECTED": "The bank records don't show a theft that we can act on. Nothing was frozen",
     "DUPLICATE": "The same matter was already reported and handled",

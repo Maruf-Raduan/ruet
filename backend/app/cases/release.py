@@ -98,6 +98,7 @@ async def advance_release(work: CaseWork) -> list[int]:
     await close_case(work, CaseResult(
         "RELEASE_REFUSED", reason, evidence=[t.ref for t in payments],
         doubts=view["doubts"] if view else [], other_names=names, is_owner=is_owner,
+        held=[freeze],
     ))  # fmt: skip
     return []
 

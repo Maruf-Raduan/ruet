@@ -40,6 +40,8 @@ async def save_result(services: Services, run: Run, event: InboxEvent) -> int:
         await save_statement(services, run, event, action.case_id, info, source, result)
     async with services.sessions.begin() as session:
         row = await session.get_one(Action, action.id)
+        if action.type == "LIST_REQUESTS":
+            result["read_at"] = event.city_time.isoformat()
         row.result, row.status = result, ActionStatus.DONE
         status = result.get("status")
         bad = status in ("REJECTED", "REFUSED")

@@ -1,22 +1,8 @@
 """Fixed texts for when the model can't write one, or wrote something we may not send."""
 
+from app.explain.freeze_claims import FreezeState
+
 CALLER = {
-    "RECOVERED": {
-        "ENGLISH": "We found the stolen money and it is now frozen, so nobody can take it out. "
-        "Please make a police report (GD) and ask your branch how you can get it back.",
-        "BANGLA": "আপনার চুরি যাওয়া টাকা আমরা খুঁজে পেয়েছি এবং তা ফ্রিজ করা হয়েছে, কেউ তুলতে পারবে না। "
-        "থানায় জিডি করুন এবং টাকা কীভাবে ফেরত পাবেন তা আপনার শাখায় গিয়ে জেনে নিন।",
-        "BANGLISH": "Apnar churi jawa taka amra khuje peyechi ebong freeze kora hoyeche, keu tulte "
-        "parbe na. Thanay GD korun ebong taka kibhabe ferot paben ta apnar branch e giye jene nin.",
-    },
-    "PARTIAL": {
-        "ENGLISH": "We could freeze part of the stolen money. The rest had already left. Please "
-        "make a police report (GD) and give your bank a copy.",
-        "BANGLA": "চুরি যাওয়া টাকার একটি অংশ আমরা ফ্রিজ করতে পেরেছি। বাকিটা আগেই চলে গেছে। থানায় জিডি করে "
-        "একটি কপি ব্যাংকে দিন।",
-        "BANGLISH": "Churi jawa takar ek ongsho amra freeze korte perechi. Baki ta agei chole "
-        "geche. Thanay GD kore ekta copy bank e din.",
-    },
     "LOST": {
         "ENGLISH": "We are sorry. The money had already left before we could freeze it. Please "
         "make a police report (GD) and give your bank a copy.",
@@ -80,7 +66,55 @@ CALLER = {
     },
 }
 
+# Sentences about a theft in which money was held or came back. `closing_text` picks them.
+THEFT = {
+    "PERMANENT": {
+        "ENGLISH": "{amount:,} Tk is frozen permanently, so nobody can take it out.",
+        "BANGLA": "{amount:,} টাকা স্থায়ীভাবে ফ্রিজ করা আছে, তাই কেউ তুলতে পারবে না।",
+        "BANGLISH": "{amount:,} taka sthayibhabe freeze kora ache, tai keu tulte parbe na.",
+    },
+    "TEMPORARY": {
+        "ENGLISH": "{amount:,} Tk is frozen for a short time only, so it can still be lost.",
+        "BANGLA": "{amount:,} টাকা শুধু অল্প সময়ের জন্য ফ্রিজ করা আছে, তাই টাকাটি এখনো পুরোপুরি নিরাপদ নয়।",
+        "BANGLISH": "{amount:,} taka shudhu olpo somoyer jonno freeze kora ache, tai taka ta "
+        "ekhono puropuri nirapod noy.",
+    },
+    "REST": {
+        "ENGLISH": "We could not freeze the rest.",
+        "BANGLA": "বাকি টাকা আমরা ফ্রিজ করতে পারিনি।",
+        "BANGLISH": "Baki taka amra freeze korte parini.",
+    },
+    "CAME_BACK": {
+        "ENGLISH": "Money from this payment came back to your account. Please check your balance.",
+        "BANGLA": "এই লেনদেনের টাকা আপনার অ্যাকাউন্টে ফেরত এসেছে। অনুগ্রহ করে ব্যালেন্স দেখে নিন।",
+        "BANGLISH": "Ei payment er taka apnar account e ferot esheche. Doya kore balance dekhe nin.",
+    },
+    "NEXT": {
+        "ENGLISH": "Please make a police report (GD) and ask your branch what you can do next.",
+        "BANGLA": "থানায় জিডি করুন এবং এরপর কী করতে পারেন তা আপনার শাখায় গিয়ে জেনে নিন।",
+        "BANGLISH": "Thanay GD korun ebong erpor ki korte paren ta apnar branch e giye jene nin.",
+    },
+}
+
 
 def caller_text(key: str, language: str) -> str:
     texts = CALLER[key]
     return texts.get(language, texts["ENGLISH"])
+
+
+def closing_text(outcome: str, language: str, state: FreezeState) -> str:
+    """The fixed text for the owner, with the freezes as they are stored."""
+    if state.stolen and state.total:
+        parts = [
+            ("PERMANENT", state.permanent),
+            ("TEMPORARY", state.temporary),
+            ("REST", max(0, state.stolen - state.total)),
+            ("NEXT", 1),
+        ]
+    elif outcome in ("RECOVERED", "PARTIAL"):  # Nothing is frozen, so money came back
+        parts = [("CAME_BACK", 1), ("NEXT", 1)]
+    else:
+        return caller_text(outcome, language)
+    texts = [THEFT[key].get(language, THEFT[key]["ENGLISH"]).format(amount=amount)
+             for key, amount in parts if amount]  # fmt: skip
+    return " ".join(texts)

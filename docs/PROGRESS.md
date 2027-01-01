@@ -73,8 +73,15 @@ The other checks found four real faults, all fixed with a test: a wrong key coun
 
 ### After the review of test-7
 
-- Questions are answered for the day they are about. Real models: 15 of 15 right on 31 December, with a holiday schedule of May, a New Year schedule and a notice to choose from (`tests/test_answers_by_date.py`).
+- Questions are answered for the day they are about. Real models on 31 December: in 4 of 6 runs all 15 answers were right. In the other 2 the test stopped at an answer without the right hours; the one we looked at said "I don't know, ask your branch" although the normal hours were there. Asked 20 more times, that question was right 20 times. The bank had a holiday schedule of May, a New Year schedule and a notice (`tests/test_answers_by_date.py`).
 - A rejected report is "Reported, not judged stolen" in the case list, case page and money map, without gold, and "the reported payment" in the bank report.
 - Bank reports are made from finished facts in plain words (`explain/report.py`), and code checks what the model wrote (`tests/test_reports.py`).
 - Replies never say that somebody will call. Each gives a step the customer can take. Messages in Bangla now come in Bangla script; before, the model wrote Banglish and the template was sent.
-- Checked without Docker: 94 tests, lint, and the portal's typecheck and build. 76 tests need the database and did not run on this version.
+- Checked without Docker at that point: 94 tests, lint, and the portal's typecheck and build. 76 tests need the database and did not run on this version.
+
+### After the review of test-8
+
+- What a customer hears about a freeze comes from the stored freezes. Real models: 12 of 12 messages sent were right, 10 written by the model and 2 replaced by the fixed text.
+- After a lost answer, a freeze is sent again only if a fresh list shows that the bank lacks it. Tested with up to three lost answers in a row: the bank gets it once.
+- D10 is unchanged and stays our most doubtful decision.
+- Checked without Docker: 133 tests and lint. The 76 database tests did not run on this version.

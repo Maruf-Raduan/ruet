@@ -72,7 +72,7 @@ The slow first freezes have outside reasons, except D8. D4 waited 5 minutes for 
 
 ### Doubtful
 
-The first and the fourth are fixed since (`cases/questions.py`, `tests/test_answers_by_date.py`). The other three are open.
+All are fixed since, except D10. There we keep the decision, and it stays our most doubtful one. Tests: `test_answers_by_date.py`, `test_freeze_claims.py`, `test_bank_list.py`.
 
 | Where | What we saw | Cause |
 |---|---|---|
@@ -103,3 +103,5 @@ Each row was fixed in the general logic, not for the case.
 | A rejected report looked like a theft in the portal and the report (test-7) | Hardening | `judged_stolen` is false for REJECTED. The portal shows "Reported, not judged stolen" in neutral colours, and the report says "the reported payment" |
 | Bank reports held open steps and internal ratings (test-7) | Hardening | `explain/report.py` passes on finished facts in plain words. Code checks the written report and uses the plain facts if it fails twice |
 | Replies promised that the bank will call (test-7) | Hardening | The templates give a step the customer can take. The reply check refuses such promises in all three ways of writing |
+| A customer heard that a permanent freeze "is not permanent" (test-8, D12) | Hardening | Kind and amount come from the stored freezes, read again before and after writing. `explain/freeze_claims.py` compares the text with them. If they disagree twice, a fixed text built from the same state is sent |
+| An old list of the bank could be read, and after a second lost answer the first list was used again (test-8, D8) | Hardening | `actions/bank_list.py`: only the newest list counts, asked for after our last sending and read when it was due. Otherwise we ask again and send nothing |

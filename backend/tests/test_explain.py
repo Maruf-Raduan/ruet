@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from app.explain.freeze_claims import FreezeState
 from app.explain.privacy import problems_in
 from app.explain.templates import CALLER
 from app.explain.writer import CaseFacts, check_caller_text
@@ -8,6 +9,7 @@ FACTS = CaseFacts(
     outcome="PARTIAL", language="ENGLISH", is_owner=True,
     for_caller={"your_payment_taka": 85000, "frozen_taka": 50000}, for_bank={},
     own_accounts={"BC-1029"}, other_names={"Sumon Ali"},
+    freezes=FreezeState(permanent=50_000, stolen=85_000),
 )  # fmt: skip
 
 
