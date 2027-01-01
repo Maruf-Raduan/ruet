@@ -42,8 +42,8 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?}
     volumes:
-      # The folder, not the file: a mounted file would keep its old content after a deploy.
-      - ./caddy:/etc/caddy:ro
+      # A copy made by on_server.sh, because every deploy replaces this folder.
+      - ${HOME}/golden-hour/caddy:/etc/caddy:ro
       - caddy-data:/data
     ports:
       - "80:80"

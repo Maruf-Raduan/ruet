@@ -10,8 +10,24 @@ if [ -f ../frontend/Dockerfile ]; then
     sed -i 's/^COMPOSE_PROFILES=/&web,/' ~/golden-hour/.env
 fi
 
-./dc build --quiet
-./database.sh
+# Put the files and images of the running version back, so that a later `dc up` starts it again.
+keep_old_version() {
+  for image in golden-hour-app golden-hour-web; do
+    docker tag $image:previous $image:latest 2>/dev/null || true
+  done
+  cd ~/golden-hour
+  if [ -d src.old ]; then rm -rf src.rejected; mv src src.rejected; mv src.old src; fi
+  echo "Nothing was deployed." >&2
+  exit 1
+}
+
+for image in golden-hour-app golden-hour-web; do
+  docker tag $image:latest $image:previous 2>/dev/null || true
+done
+./dc build --quiet || keep_old_version
+./database.sh || keep_old_version
+mkdir -p ~/golden-hour/caddy
+cp caddy/Caddyfile ~/golden-hour/caddy/Caddyfile
 ./dc up -d --remove-orphans
 ./dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null ||
   ./dc restart caddy
@@ -20,6 +36,7 @@ for _ in $(seq 60); do
   if ./dc exec -T app python -c \
     'import urllib.request as u; u.urlopen("http://localhost:9000/health", timeout=3)' 2>/dev/null; then
     if [ "${1:-}" = --final ]; then touch ~/golden-hour/FINAL; fi
+    docker rmi golden-hour-app:previous golden-hour-web:previous >/dev/null 2>&1 || true
     docker image prune -af >/dev/null
     docker builder prune -af >/dev/null
     ./dc ps --format 'table {{.Service}}\t{{.Status}}'
