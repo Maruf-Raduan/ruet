@@ -18,18 +18,37 @@ git fetch --quiet origin
 VERSION=$(git rev-parse --short "$REF")
 
 server() { ssh -i "$SSH_KEY" -o ConnectTimeout=10 -o ServerAliveInterval=5 "$SERVER" "$@"; }
+# ssh answers 255 if the connection failed. Every step below may safely run twice.
+retry() {
+  local code
+  for _ in 1 2 3 4 5; do
+    code=0; "$@" || code=$?
+    [ "$code" = 255 ] || return "$code"
+    sleep 2
+  done
+  return 255
+}
 
-echo "Sending $REF ($VERSION)"
-# Only committed files are sent, so .env and .env.local can't travel by accident.
-git archive --format=tar.gz "$VERSION" | server '
-  set -e
-  cd ~/golden-hour
-  flock -n lock true || { echo "Another deploy is running" >&2; exit 1; }
-  rm -rf src.new && mkdir src.new && tar -xzf - -C src.new'
+send() {
+  # Only committed files are sent, so .env and .env.local can't travel by accident.
+  git archive --format=tar.gz "$VERSION" | server '
+    set -e
+    cd ~/golden-hour
+    flock -n lock true || { echo "Another deploy is running" >&2; exit 1; }
+    rm -rf src.new && mkdir src.new && tar -xzf - -C src.new
+    rm -f deploy.log'
+}
 
 # The work runs on its own on the server, so a dropped connection can't stop it halfway.
-server "cd ~/golden-hour && setsid nohup flock -n lock bash src.new/deploy/on_server.sh $FINAL \
-  >deploy.log 2>&1 </dev/null &"
+# It moves src.new away first, so a second start does nothing.
+start() {
+  server "cd ~/golden-hour; [ -d src.new ] || exit 0
+    setsid nohup flock -n lock bash src.new/deploy/on_server.sh $FINAL >deploy.log 2>&1 </dev/null &"
+}
+
+echo "Sending $REF ($VERSION)"
+retry send
+retry start
 shown=0
 until grep -q '^DEPLOY ' <<<"${log:-}"; do
   sleep 2
