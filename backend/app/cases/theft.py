@@ -2,7 +2,6 @@
 
 import asyncio
 from dataclasses import asdict, dataclass, field
-from datetime import timedelta
 from typing import Any
 
 from app.actions.gate import EvidencePool, Verdict
@@ -22,7 +21,6 @@ from app.trace.follow import AccountTrail, Trail
 from app.trace.lookup import MoneyTracer
 
 RESULT_TYPES = ("REQUEST_FREEZE", "CONFIRM_FREEZE", "RELEASE_FREEZE", "ESCALATE")
-CHECK_EVERY = timedelta(minutes=2)
 SHOWN_TRANSFERS = 30
 
 
@@ -71,11 +69,14 @@ async def advance_theft(work: CaseWork) -> list[int]:
     picture = TheftPicture(claim, claims, trail)
     await _judge_all(work, tracer, picture, others)
     await _act(work, picture)
+    is_unsure = any(j.code_band is Band.MEDIUM for j in picture.judgements)
+    if is_unsure != work.case.is_unsure:
+        await work.save_case(is_unsure=is_unsure)
 
     if is_last_chance(work) or not _open_points(work, picture):
         await close_case(work, _result(work, tracer, picture))
     else:
-        await work.save_case(next_check_at=work.now + CHECK_EVERY)
+        await work.save_case(next_check_at=work.next_check())
     return newly_linked
 
 
@@ -87,7 +88,7 @@ async def _look_for_payment(work: CaseWork, claim: VerifiedClaim) -> None:
         await plan.ask(work, info)
     waiting = any(work.is_waiting_for(info) for info in ("TRANSACTION_ID", "AMOUNT_AND_TIME"))
     if waiting and not is_last_chance(work):
-        await work.save_case(next_check_at=work.now + CHECK_EVERY)
+        await work.save_case(next_check_at=work.next_check())
         return
     await close_case(
         work,

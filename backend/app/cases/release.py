@@ -21,7 +21,6 @@ from app.city.schemas import AccountTransfer, Freeze, FullAccount, ReleaseFreeze
 from app.models import ActionStatus, Case, CaseKind
 from app.trace.lookup import MoneyTracer
 
-CHECK_EVERY = timedelta(minutes=2)
 FROZEN = ("STARTING", "ACTIVE", "UNDER_REVIEW")
 MAX_TRIES = 2
 
@@ -59,7 +58,7 @@ async def advance_release(work: CaseWork) -> list[int]:
     is_waiting = any(work.is_waiting_for(info) for info in infos)
     if is_waiting or work.unfinished("RELEASE_FREEZE", "SEND_CODE"):
         if not is_last_chance(work):
-            await work.save_case(next_check_at=work.now + CHECK_EVERY)
+            await work.save_case(next_check_at=work.next_check())
             return []
 
     behaviour = Behaviour(account, tracer.histories[account.account_id], work.now)
@@ -78,7 +77,7 @@ async def advance_release(work: CaseWork) -> list[int]:
         else ["Lifting the freeze: the money could be gone in minutes"],
     )  # fmt: skip
     if band is Band.HIGH and await _release(work, account, freeze, payments):
-        await work.save_case(next_check_at=work.now + CHECK_EVERY)
+        await work.save_case(next_check_at=work.next_check())
         return []
     names = {a.owner for a in tracer.accounts.values() if isinstance(a, FullAccount)}
     await close_case(work, CaseResult(
@@ -252,8 +251,9 @@ async def _weigh(
     if band is not Band.MEDIUM:
         return band, None
     question = (
-        "Should this freeze be lifted? Here MORE means the customer's explanation fits the "
-        "records better than the score says, and LESS means it fits worse."
+        "Should this freeze be lifted? Here the effects are different. MORE: the customer's "
+        "explanation fits the records, and the freeze is lifted for good. SAME or LESS: the "
+        "freeze stays, and the customer can bring papers to the bank."
     )
     view = await judge_once(work, behaviour.account.account_id, question, facts, signals)
     return shifted(band, view["shift"]), view

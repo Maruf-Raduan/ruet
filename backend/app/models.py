@@ -196,7 +196,7 @@ class Statement(Base):
 
 
 class ActionStatus(StrEnum):
-    PLANNED = "PLANNED"  # Saved, about to be sent. After a crash we don't know if it was
+    PLANNED = "PLANNED"  # Saved, but no answer yet. The bank may have it
     NOT_SENT = "NOT_SENT"  # The bank was down. Send again
     RUNNING = "RUNNING"
     DONE = "DONE"

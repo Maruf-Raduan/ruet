@@ -1,7 +1,7 @@
 """The stored state of one case, loaded fresh for each `advance`."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -25,6 +25,8 @@ from app.rules.library import load_rule_book
 from app.rules.select import RuleBook
 
 LIVE_FREEZE = ("STARTING", "ACTIVE", "UNDER_REVIEW")
+CHECK_EVERY = timedelta(minutes=2)
+SEND_AGAIN_AFTER = timedelta(seconds=20)
 NOT_FINISHED = (ActionStatus.PLANNED, ActionStatus.NOT_SENT, ActionStatus.RUNNING)
 
 
@@ -112,6 +114,11 @@ class CaseWork:
             and (a.status == ActionStatus.REFUSED
                  or (a.result or {}).get("status") in ("REJECTED", "REFUSED"))
         ]  # fmt: skip
+
+    def next_check(self) -> datetime:
+        """When to look again if no event comes: soon if something could not be sent."""
+        waits = any(a.status == ActionStatus.NOT_SENT for a in self.actions)
+        return self.now + (SEND_AGAIN_AFTER if waits else CHECK_EVERY)
 
     # Doing things
 

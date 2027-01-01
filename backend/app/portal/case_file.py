@@ -246,6 +246,8 @@ class CaseFile:
             "subject": decision.subject, "decision": decision.decision,
             "reason": decision.reason, "score": decision.score, "band": decision.band,
             "signals": [self._signal(signal, bank) for signal in decision.signals],
+            # The model is asked only when the code finds the evidence unclear.
+            "unsure": decision.band == "MEDIUM" or decision.model_view is not None,
             "model_view": decision.model_view, "documents": decision.documents,
             "evidence": decision.evidence, "doubts": decision.doubts,
             "alternatives": decision.alternatives, "rests_on": rests_on,

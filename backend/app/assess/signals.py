@@ -10,7 +10,7 @@ from app.city.schemas import FullAccount
 from app.rules.schemas import UsualActivity
 from app.trace.follow import AccountTrail
 
-OWN_SIGNS = {"LEFT_QUICKLY", "FAR_BUSIER", "NEW_SENDERS", "OTHER_VICTIMS"}
+OWN_SIGNS = {"LEFT_QUICKLY", "FAR_BUSIER", "ABOVE_ITS_TYPE", "NEW_SENDERS", "OTHER_VICTIMS"}
 
 
 @dataclass(frozen=True)
@@ -125,18 +125,20 @@ def _account_signals(behaviour: Behaviour, usual: UsualActivity | None) -> list[
                               [arrival.ref]))  # fmt: skip
     past, day = behaviour.usual_month_in, behaviour.recent_in
     if day > 1.5 * past and day >= 2 * limits.NOTABLE_AMOUNT:
-        weight, note = w.far_busier, ""
-        if usual and usual.monthly_in and day <= usual.monthly_in:
-            # An exception with a condition counts only when somebody has shown that it applies.
-            if usual.valid_until and usual.conditions:
-                note = f". Its type may get more only if: {usual.conditions}"
-            else:
-                weight, note = weight // 2, ", but that is still usual for its type of account"
         signals.append(
             Signal(
                 "FAR_BUSIER",
-                weight,
-                f"Got {day} Tk in a day, against {past:.0f} Tk in an average month{note}",
+                w.far_busier,
+                f"Got {day} Tk in a day, against {past:.0f} Tk in an average month",
+                [account_id],
+            )
+        )
+    if usual and usual.monthly_in and day > usual.monthly_in:
+        signals.append(
+            Signal(
+                "ABOVE_ITS_TYPE",
+                w.above_its_type,
+                f"Got {day} Tk in a day. {usual.monthly_in} Tk a month is usual for its type",
                 [account_id],
             )
         )

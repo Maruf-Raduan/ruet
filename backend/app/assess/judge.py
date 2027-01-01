@@ -11,8 +11,10 @@ from app.llm.types import Link, LlmFailure, Prompt, Tier
 
 INSTRUCTIONS = """
 You advise a bank's fraud desk on one account where the evidence is unclear. Code has scored
-the signals. Say whether the account is more likely part of a theft than the score says
-(MORE), about as likely (SAME), or less likely (LESS).
+the signals, and the sum is in the unclear middle. Your answer has an effect:
+- MORE: the traced amount, and no more, is frozen now. A freeze can be lifted later.
+- SAME: it stays unclear. Most banks then freeze nothing, and the money may be cashed out.
+- LESS: nothing is frozen, and the account is left alone.
 
 Weigh both harms: stolen money that is cashed out in minutes, and an innocent person who can't
 pay a hospital because of a wrong freeze. Callers lie in both directions. Bank records are

@@ -255,7 +255,8 @@ def _flags(file: CaseFile, parts: dict[str, list[Item]], money: dict[str, int]) 
     if any(step["failed"] for step in last_tries.values()):
         flags.append(Flag.FAILED)
     latest = {decision["subject"]: decision for decision in parts["decisions"]}
-    if file.case.is_unsure or any(d["band"] == "MEDIUM" for d in latest.values()):
+    # `case.is_unsure` covers every bank's accounts, so it could tell too much.
+    if any(decision["unsure"] for decision in latest.values()):
         flags.append(Flag.UNSURE)
     return flags
 

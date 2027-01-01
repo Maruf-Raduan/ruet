@@ -36,7 +36,7 @@ SHARED_FIELDS: dict[str, frozenset[str]] = {
 # fixed texts. Reasons, doubts and the model's view are free text.
 WITHOUT_TEXT = frozenset(
     {"id", "bank", "at", "subject", "decision", "score", "band", "signals", "alternatives",
-     "documents", "evidence"}
+     "documents", "evidence", "unsure"}
 )  # fmt: skip
 CUT_REASON = "Part of the reason comes from another bank's side and isn't shown here"
 

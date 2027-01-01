@@ -106,7 +106,7 @@ async def add_cases(sessions: Sessions) -> Made:
 
         theft = Case(
             **ids, city_case_id="C-1", kind="THEFT", status="OPEN", lane="message:M-1",
-            bank="BCB", customer_id="CU-1", reported_refs=["TX-1"], is_urgent=True,
+            bank="BCB", customer_id="CU-1", reported_refs=["TX-1"], is_urgent=True, is_unsure=True,
             opened_at=at(4),
             trail={
                 "source": "BC-1001", "stolen": 60_000, "cash_out": 10_000, "lost_sight": 5_000,
@@ -180,7 +180,7 @@ async def add_cases(sessions: Sessions) -> Made:
         session.add_all([
             Freeze(**of, freeze_id="FZ-1", account_id="NB-2002", bank="NEON", amount=23_000,
                    kind="TEMPORARY", status="ACTIVE", basis="NB-C14", evidence=["TX-1"],
-                   made_at=at(0), expires_at=at(30)),
+                   made_at=at(11), expires_at=at(30)),
             Freeze(**of, freeze_id="FZ-2", account_id="DW-3003", bank="DOEL", amount=15_000,
                    kind="PERMANENT", status="ACTIVE", basis="DW-C11", evidence=["TX-2"],
                    made_at=at(12)),

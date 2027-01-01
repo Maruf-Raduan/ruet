@@ -11,7 +11,8 @@ One service for five banks. It reads customer messages, traces stolen money and 
 3. Copy `.env.example` to `.env` and set `CITY_KEY` to the key you get.
 4. Run `docker compose up -d --build`, then press "Check connection". The portal is on http://localhost:8080 (change it with `WEB_PORT`).
 5. Read the bank documents once: `docker compose exec app python -m scripts.prepare_rules`. This takes about a minute and $1, and prints every difference from our reading by hand.
-6. Start a problem: `docker compose exec app python -m scripts.start_run test-1 --speed 9`
+6. Start a problem: `docker compose exec app python -m scripts.start_run test-1 --speed 9`. Several names play two at a time.
+7. See what was decided and why: `docker compose exec app python -m scripts.show_run R-1 --steps`
 
 An optional `.env.local` overrides `.env`. A new Test Runner container gives a new key.
 
