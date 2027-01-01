@@ -43,8 +43,10 @@ def _same_victim(new: Message, earlier: Message) -> bool:
 
 
 def _victim_accounts(message: Message) -> list[str]:
-    if message.understanding["whose_money"] == "SOMEONE_ELSE":
-        return message.understanding["accounts"]
+    told = message.understanding
+    names_a_victim = told["victim_name"] or told["accounts"]
+    if told["whose_money"] == "SOMEONE_ELSE" and names_a_victim:
+        return told["accounts"]
     return message.customer["accounts"]
 
 

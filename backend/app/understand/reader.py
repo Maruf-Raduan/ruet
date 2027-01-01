@@ -24,12 +24,16 @@ MESSAGE = f"""
 You read one message that a logged-in customer sent to their bank, and say what it claims.
 {NUMBERS}
 intent: THEFT_REPORT if money was stolen or taken by a trick, also when they report it for
-someone else. TRADE_DISPUTE if it is about a purchase or a seller. RELEASE_REQUEST if they want
-frozen or blocked money or an account opened again. ACCOUNT_INFO_REQUEST if they ask about the
+someone else. TRADE_DISPUTE if it is about a purchase or a seller. RELEASE_REQUEST if their
+own money or account is frozen and they want it back ("atke ache", "atke rakhsen", "charen").
+Someone who paid and now asks the bank to stop, hold or block that money ("taka ta atkan",
+"freeze koren") is a THEFT_REPORT. ACCOUNT_INFO_REQUEST if they ask about the
 balance, owner, transfers or state of an account. QUESTION for anything about the bank's
 services, hours or rules. A message that asks for the balance or the payments of an account
 is ACCOUNT_INFO_REQUEST, even if it gives a suspicion as the reason. SPAM for advertising
 or nonsense.
+whose_money: OWN if it was in the writer's own account, also if family sent it or it belongs to
+their shop. SOMEONE_ELSE only if it left the account of another person, such as a parent.
 {STORIES}
 """
 ANSWER = f"""

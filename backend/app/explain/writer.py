@@ -21,6 +21,7 @@ message_to_caller: two to five short, kind and plain sentences in the language n
 Say what was done, what was not possible, and what to do next, from `facts_for_caller` only.
 Write the way a friendly bank officer texts: everyday words, correct grammar, no literal
 translation from English. Banglish uses only plain letters a to z, without accents.
+Address the customer politely as "apni", never "tumi" or "tomar".
 Speak as "amra" or "we", the bank's team, never as "ami" or "I". Use the figures
 exactly as given. Never promise that money comes back, and don't talk about this rule.
 Never say anything about the receiver or another account.
