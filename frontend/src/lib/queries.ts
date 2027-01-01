@@ -2,7 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Activity, Bank, Costs, DocumentDetail, DocumentRow, Failures, Me, Notice, Run } from "./types";
+import type {
+  Activity,
+  Bank,
+  CaseDetail,
+  CaseRow,
+  Costs,
+  DocumentDetail,
+  DocumentRow,
+  Failures,
+  FreezeRow,
+  Me,
+  MoneyMapData,
+  Notice,
+  Run,
+} from "./types";
 
 /** How often live pages ask again. */
 const LIVE_MS = 4000;
@@ -55,6 +69,33 @@ export const useDocument = (id: number | null) =>
   });
 
 export const useNotices = () => useQuery({ queryKey: ["notices"], queryFn: () => api<Notice[]>("/notices") });
+
+export const useCases = (filters: { run: string; status: string; flag: string }) => {
+  const set = Object.entries(filters).filter(([, value]) => value);
+  const query = new URLSearchParams(set).toString();
+  return useQuery({
+    queryKey: ["cases", query],
+    queryFn: () => api<CaseRow[]>(`/cases${query && `?${query}`}`),
+    refetchInterval: LIVE_MS,
+  });
+};
+
+export const useCase = (id: string) =>
+  useQuery({ queryKey: ["case", id], queryFn: () => api<CaseDetail>(`/cases/${id}`), refetchInterval: LIVE_MS });
+
+export const useMoneyMap = (id: string) =>
+  useQuery({
+    queryKey: ["money-map", id],
+    queryFn: () => api<MoneyMapData>(`/cases/${id}/money-map`),
+    refetchInterval: LIVE_MS,
+  });
+
+export const useFreezes = (run: string) =>
+  useQuery({
+    queryKey: ["freezes", run],
+    queryFn: () => api<FreezeRow[]>(`/freezes${forRun(run)}`),
+    refetchInterval: LIVE_MS,
+  });
 
 /** Runs a change, then loads the lists it touches again. */
 export function useChange<Input, Output = void>(change: (input: Input) => Promise<Output>, key: string) {

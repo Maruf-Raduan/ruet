@@ -142,3 +142,22 @@
     @apply font-sans;
   }
 }
+
+/* A short freeze looks like frozen money that isn't solid yet. */
+@utility bg-frozen-stripes {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--frozen-fill) 0 5px,
+    color-mix(in srgb, var(--frozen-fill) 35%, var(--paper)) 5px 9px
+  );
+}
+
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-attribution-background-color: transparent;
+  --xy-controls-button-background-color: var(--popover);
+  --xy-controls-button-background-color-hover: var(--accent);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+}

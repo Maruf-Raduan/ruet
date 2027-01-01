@@ -6,6 +6,7 @@ const backend = process.env.BACKEND_URL ?? "http://localhost:9000";
 const config: NextConfig = {
   output: "standalone",
   agentRules: false,
+  devIndicators: false,
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },

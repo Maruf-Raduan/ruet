@@ -117,3 +117,159 @@ export type Notice = {
   body: string;
   updated_at: string;
 };
+
+export type Flag = "ENDING_SOON" | "MOVING" | "FAILED" | "UNSURE";
+
+/** In Taka. The parts add up to `stolen`. */
+export type Money = {
+  stolen: number;
+  frozen: number;
+  temporary: number;
+  lost: number;
+  returned: number;
+  loose: number;
+};
+
+export type CaseRow = {
+  id: number;
+  city_case_id: string;
+  run_id: number;
+  city_run_id: string;
+  kind: "THEFT" | "RELEASE";
+  status: "OPEN" | "CLOSED";
+  outcome: string | null;
+  bank: string;
+  opened_at: string;
+  closed_at: string | null;
+  city_now: string;
+  money: Money;
+  flags: Flag[];
+  next_freeze_end: string | null;
+  what_happened: string[];
+};
+
+/** Fields after `own` are there only for the viewer's own side. */
+export type Account = {
+  account_id: string;
+  bank: string | null;
+  role: "SOURCE" | "TRAIL" | "FROZEN";
+  connected: boolean;
+  arrived: number | null;
+  own: boolean;
+  type?: string | null;
+  owner?: string | null;
+  balance?: number | null;
+};
+
+export type Transfer = {
+  ref: string;
+  at: string;
+  amount: number;
+  from_account: string | null;
+  from_bank: string;
+  to_account: string | null;
+  to_bank: string;
+  own: boolean;
+  memo?: string | null;
+};
+
+export type Freeze = {
+  account_id: string;
+  bank: string | null;
+  amount: number;
+  kind: "TEMPORARY" | "PERMANENT";
+  status: "STARTING" | "ACTIVE" | "UNDER_REVIEW" | "LAPSED" | "RELEASED";
+  starts_at: string;
+  ends_at: string | null;
+  own: boolean;
+  freeze_id?: string;
+  basis?: string | null;
+};
+
+export type CaseMessage = {
+  id: string | null;
+  at: string;
+  bank: string;
+  kind: "MESSAGE" | "ANSWER" | "REPLY";
+  text: string;
+  files: string[];
+  customer?: string | null;
+  summary?: string;
+  asked?: string;
+  answer_status?: string;
+};
+
+export type Signal = { name: string; weight: number; reason: string; evidence: string[] };
+
+export type Correction = { id: number; officer: string; reason: string; created_at: string };
+
+export type Decision = {
+  id: number;
+  bank: string;
+  at: string;
+  subject: string;
+  decision: string;
+  reason: string;
+  score: number | null;
+  band: "HIGH" | "MEDIUM" | "LOW" | null;
+  signals: Signal[];
+  alternatives: string[];
+  evidence: string[];
+  documents: { id: number; document_id: string; title: string; passages: string[] }[];
+  corrections: Correction[];
+  /** Part of the reason belongs to another bank, so the fields below are missing. */
+  is_cut?: boolean;
+  doubts?: string[];
+  model_view?: {
+    view: "MORE" | "SAME" | "LESS";
+    reasons: string[];
+    /** Earlier officer corrections that this decision took into account. */
+    corrections?: { id: number; reason: string }[];
+  } | null;
+};
+
+export type TimelineItem = {
+  at: string;
+  bank: string;
+  kind: "CASE" | "MESSAGE" | "TRACE" | "DECISION" | "ACTION" | "FREEZE";
+  text: string;
+  result: string | null;
+  failed: boolean;
+  own: boolean;
+  reason?: string | null;
+  state?: string;
+  basis?: string | null;
+  ready_at?: string | null;
+  decision_id?: number;
+  subject?: string;
+};
+
+export type LinkedCase = { id: number; city_case_id: string; account_id: string; status: string; outcome: string | null };
+
+export type CaseDetail = CaseRow & {
+  llm_cost_usd: string;
+  accounts: Account[];
+  freezes: Freeze[];
+  messages: CaseMessage[];
+  decisions: Decision[];
+  timeline: TimelineItem[];
+  linked: LinkedCase[];
+  report_to_bank: string | null;
+};
+
+export type MoneyMapData = {
+  accounts: Account[];
+  transfers: Transfer[];
+  freezes: Freeze[];
+  cash_out: number;
+  lost_sight: number;
+  assumption: string | null;
+};
+
+export type FreezeRow = {
+  case_id: number;
+  city_case_id: string;
+  city_run_id: string;
+  city_now: string;
+  freeze: Freeze;
+};

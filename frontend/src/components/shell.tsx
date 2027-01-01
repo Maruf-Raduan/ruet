@@ -16,6 +16,8 @@ type NavItem = { href: string; label: string };
 
 const ADMIN_PAGES: NavItem[] = [
   { href: "/banks", label: "Banks" },
+  { href: "/cases", label: "Cases" },
+  { href: "/freezes", label: "Freezes" },
   { href: "/activity", label: "Activity" },
   { href: "/failures", label: "Failures" },
   { href: "/costs", label: "LLM cost" },
@@ -23,6 +25,8 @@ const ADMIN_PAGES: NavItem[] = [
 ];
 
 const OFFICER_PAGES: NavItem[] = [
+  { href: "/cases", label: "Cases" },
+  { href: "/freezes", label: "Freezes" },
   { href: "/documents", label: "Documents" },
   { href: "/notices", label: "Notices" },
 ];
