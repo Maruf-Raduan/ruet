@@ -91,6 +91,16 @@ flowchart LR
 
 **Secrets.** A bank token is deleted from our records as soon as the bank is connected.
 
+## Deployment
+
+`deploy/docker-compose.yml` runs the server and is separate from the local `docker-compose.yml`.
+
+- Only Caddy is open to the internet, on ports 80 and 443. It gets the HTTPS certificate itself and answers `/events` without a redirect. `/events`, `/api/*` and `/health` go to the backend, everything else to the Next.js service `web`.
+- `web` starts with the first deployed version that has `frontend/Dockerfile`. Until then other paths answer 502 with a short text.
+- The Test Runner is in the profile `test`. Its port is bound to the server's own loopback address, so it needs an SSH tunnel.
+- Secrets are only in `~/golden-hour/.env` on the server. The deploy command sends committed files only.
+- The disk is small, so each container keeps at most 30 MB of logs, and every deploy removes unused images and build cache, never volumes.
+
 ## Limits
 
 - Only one worker process may run. Lanes live in its memory, so a second process would do the same work twice.
