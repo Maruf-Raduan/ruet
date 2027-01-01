@@ -95,6 +95,16 @@ class InboxEvent(Base):
     processed_at: Mapped[datetime | None]
 
 
+class CaseStatus(StrEnum):
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+
+
+class CaseKind(StrEnum):
+    THEFT = "THEFT"
+    RELEASE = "RELEASE"
+
+
 class Case(Base):
     __tablename__ = "cases"
     __table_args__ = (UniqueConstraint("run_id", "city_case_id"),)
@@ -102,11 +112,28 @@ class Case(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
     city_case_id: Mapped[str] = mapped_column(String(50))
+    kind: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default=CaseStatus.OPEN)
     lane: Mapped[str] = mapped_column(String(80))  # See worker/lanes.py
-    opened_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    bank: Mapped[str] = mapped_column(String(10))  # Where the first caller wrote
+    customer_id: Mapped[str] = mapped_column(String(30))
+    # The verified stolen transfers, or the frozen account of a release request.
+    reported_refs: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    account_id: Mapped[str | None] = mapped_column(String(30))
+    trail: Mapped[dict[str, Any] | None]
+    is_urgent: Mapped[bool] = mapped_column(default=False)
+    is_unsure: Mapped[bool] = mapped_column(default=False)
+    outcome: Mapped[str | None] = mapped_column(String(20))
+    message_to_caller: Mapped[str | None] = mapped_column(Text)
+    report_to_bank: Mapped[str | None] = mapped_column(Text)
+    opened_at: Mapped[datetime]  # City time, like every time below
+    closed_at: Mapped[datetime | None]
+    next_check_at: Mapped[datetime | None]
 
 
 class CaseMessage(Base):
+    """A message belongs to one case at most."""
+
     __tablename__ = "case_messages"
     __table_args__ = (UniqueConstraint("run_id", "message_id"),)
 
@@ -114,6 +141,66 @@ class CaseMessage(Base):
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
     message_id: Mapped[str] = mapped_column(String(50))
+
+
+class CaseLink(Base):
+    """Two cases whose stolen money reached the same account."""
+
+    __tablename__ = "case_links"
+    __table_args__ = (UniqueConstraint("case_id", "other_case_id", "account_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    other_case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
+    account_id: Mapped[str] = mapped_column(String(30))
+
+
+class Message(Base):
+    """What a customer wrote, and how we understood it."""
+
+    __tablename__ = "messages"
+    __table_args__ = (UniqueConstraint("run_id", "message_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"), index=True)
+    message_id: Mapped[str] = mapped_column(String(50))
+    bank: Mapped[str] = mapped_column(String(10))
+    customer: Mapped[dict[str, Any]]
+    text: Mapped[str] = mapped_column(Text)
+    transfer_ref: Mapped[str | None] = mapped_column(String(30))
+    understanding: Mapped[dict[str, Any]]
+    files: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    reply: Mapped[str | None] = mapped_column(Text)
+    city_time: Mapped[datetime]
+
+
+class Statement(Base):
+    """A caller's answer to ASK_CALLER, or something they sent later."""
+
+    __tablename__ = "statements"
+    __table_args__ = (UniqueConstraint("run_id", "event_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("inbox_events.id"))
+    info: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(10))  # AVAILABLE, LATER or NONE
+    evidence_id: Mapped[str | None] = mapped_column(String(30))
+    text: Mapped[str] = mapped_column(Text, default="")
+    reading: Mapped[dict[str, Any] | None]
+    files: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    city_time: Mapped[datetime]
+
+
+class ActionStatus(StrEnum):
+    PLANNED = "PLANNED"  # Saved, about to be sent. After a crash we don't know if it was
+    NOT_SENT = "NOT_SENT"  # The bank was down. Send again
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    REFUSED = "REFUSED"  # The city did not accept the request itself
 
 
 class Action(Base):
@@ -127,11 +214,73 @@ class Action(Base):
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
     type: Mapped[str] = mapped_column(String(30))
-    idempotency_key: Mapped[str] = mapped_column(String(100))
+    purpose: Mapped[str] = mapped_column(String(60))
+    account_id: Mapped[str | None] = mapped_column(String(30))
+    idempotency_key: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(10), default=ActionStatus.PLANNED)
     city_action_id: Mapped[str | None] = mapped_column(String(50))
     request: Mapped[dict[str, Any]]
     result: Mapped[dict[str, Any] | None]
+    planned_at: Mapped[datetime]
+    ready_at: Mapped[datetime | None]
+
+
+class Freeze(Base):
+    """A freeze that one of our requests made, as the city last showed it."""
+
+    __tablename__ = "freezes"
+    __table_args__ = (UniqueConstraint("run_id", "freeze_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    freeze_id: Mapped[str] = mapped_column(String(30))
+    account_id: Mapped[str] = mapped_column(String(30))
+    bank: Mapped[str] = mapped_column(String(10))
+    amount: Mapped[int]
+    kind: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(15))
+    basis: Mapped[str | None] = mapped_column(String(40))
+    evidence: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    made_at: Mapped[datetime]
+    expires_at: Mapped[datetime | None]
+
+
+class Decision(Base):
+    """Why the system decided something. A new row is added only when the decision changes."""
+
+    __tablename__ = "decisions"
+    __table_args__ = (Index("ix_decisions_case_subject", "case_id", "subject"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
+    subject: Mapped[str] = mapped_column(String(40))  # An account id, or CASE
+    decision: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str] = mapped_column(Text)
+    score: Mapped[int | None]
+    band: Mapped[str | None] = mapped_column(String(10))
+    signals: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    model_view: Mapped[dict[str, Any] | None]
+    documents: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    evidence: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    doubts: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    alternatives: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    city_time: Mapped[datetime]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Notice(Base):
+    """A short message a bank writes in its portal. It helps to answer questions, nothing more."""
+
+    __tablename__ = "notices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bank: Mapped[str] = mapped_column(String(10), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
 class Step(Base):

@@ -2,8 +2,8 @@
 
 from fastapi import APIRouter
 
-from app.portal import admin, auth, documents, notices, runs
+from app.portal import admin, auth, cases, corrections, documents, notices, runs
 
 router = APIRouter()
-for module in (auth, admin, runs, documents, notices):
+for module in (auth, admin, runs, cases, corrections, documents, notices):
     router.include_router(module.router)

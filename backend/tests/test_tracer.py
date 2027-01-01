@@ -66,7 +66,7 @@ async def test_follows_through_a_hidden_bank_and_saves_the_graph(sessions: Sessi
         session.add(run)
     tracer = MoneyTracer(sessions, FakeCity(), run.id, "R-1")  # type: ignore[arg-type]
     for _ in range(2):  # A second trace must not store anything twice
-        trail = await tracer.trace(await tracer.transfer("T1"))
+        trail = await tracer.trace([await tracer.transfer("T1")])
     assert {name: account.remains for name, account in trail.accounts.items()} == {
         "M1": 0, "H1": 0, "M2": 5_000,
     }  # fmt: skip

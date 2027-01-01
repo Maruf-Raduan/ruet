@@ -6,7 +6,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from app.db import Sessions
-from app.portal import admin, auth, documents, notices, runs
+from app.portal import admin, auth, cases, corrections, documents, notices, runs
 from app.portal.access import SHARED_FIELDS, Viewer, may_read_document, visible_case
 from app.portal.models import BankStatus, Role
 from app.rules.select import BANKS
@@ -104,13 +104,13 @@ def test_internal_documents_stay_with_their_bank() -> None:
 
 DATA_ROUTES = [
     (method, re.sub(r"{\w+}", "1", route.path))
-    for module in (admin, runs, documents, notices)
+    for module in (admin, runs, cases, corrections, documents, notices)
     for route in module.router.routes
     if isinstance(route, APIRoute)
     for method in route.methods
 ]
 ADMIN_ROUTES = [(method, path) for method, path in DATA_ROUTES if "/admin/" in path]
-BODY = {"title": "t", "body": "b"}
+BODY = {"title": "t", "body": "b", "reason": "a reason"}
 
 
 async def test_data_routes_need_a_sign_in(sessions: Sessions) -> None:
@@ -144,7 +144,7 @@ async def test_every_portal_route_is_covered_by_these_tests(sessions: Sessions) 
     app = await seeded_app(sessions)
     covered = {
         route.path
-        for module in (auth, admin, runs, documents, notices)
+        for module in (auth, admin, runs, cases, corrections, documents, notices)
         for route in module.router.routes
         if isinstance(route, APIRoute)
     }

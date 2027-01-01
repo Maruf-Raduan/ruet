@@ -8,7 +8,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db import Sessions, create_engine, create_sessions, create_tables
-from app.models import Base
 
 SERVER = os.getenv("TEST_DATABASE_SERVER", "postgresql+asyncpg://golden:golden@127.0.0.1:5433")
 # Each pytest process can have its own database, so test files can run side by side.
@@ -28,7 +27,8 @@ async def sessions() -> AsyncIterator[Sessions]:
 
     engine = create_engine(f"{SERVER}/{DATABASE}")
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.drop_all)
+        await connection.execute(text("DROP SCHEMA public CASCADE"))
+        await connection.execute(text("CREATE SCHEMA public"))
     await create_tables(engine)
     yield create_sessions(engine)
     await engine.dispose()

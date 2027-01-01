@@ -16,7 +16,8 @@ async def add_run_with_case(sessions: Sessions, city_run_id: str) -> tuple[int, 
         run = Run(city_url="http://city", city_run_id=city_run_id, starts_at=NOW)
         session.add(run)
         await session.flush()
-        case = Case(run_id=run.id, city_case_id="C-1", lane="message:M-1")
+        case = Case(run_id=run.id, city_case_id="C-1", kind="THEFT", lane="message:M-1",
+                    bank="NEON", customer_id="C", opened_at=NOW)  # fmt: skip
         event = InboxEvent(
             run_id=run.id, n=1, kind="MESSAGE", city_time=NOW, payload={"bank": "NEON"},
             payload_hash="x",

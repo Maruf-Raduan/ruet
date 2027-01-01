@@ -37,6 +37,9 @@ flowchart LR
 | `records/recorder.py` | The one way to write a step |
 | `portal/auth.py` | Sign up, sign in, sessions, and the checks every data route depends on |
 | `portal/access.py` | Who may see what: one allow list for the other bank's side |
+| `portal/case_file.py` | Turns stored rows into parts that each name the bank they belong to |
+| `portal/cases.py` | Case list, case page, money map and freezes, cut by `access.py` |
+| `portal/corrections.py` | Officer corrections, and how similar ones are found again |
 | `portal/` other files | One file per page: admin, runs, documents, notices |
 | `masking.py` | Hide phone numbers and secrets in logs and steps |
 | `models.py` | Tables |
@@ -69,7 +72,7 @@ flowchart LR
 
 **Mixed money needs an assumption.** Payments of up to 5% of the stolen money come out of the account's own money while it lasts. Every other payment carries the stolen money first. Each step carries at most the stolen money still there. We chose this because people buy groceries while stolen money passes through, and a shop should not join the trail for that. Every trace states the assumption.
 
-**Access is decided in one place.** Every data route depends on a check that reads the session, the user and the bank's status fresh from the database, so a suspension works at once. `portal/access.py` holds an allow list of the fields a bank sees of another bank's side. A new field is hidden until someone adds it. A bank can be registered once: a second sign-up for it is refused, because its approval would let a stranger in.
+**Access is decided in one place.** Every data route depends on a check that reads the session, the user and the bank's status fresh from the database, so a suspension works at once. `portal/access.py` holds an allow list of the fields a bank sees of another bank's side. A new field is hidden until someone adds it. Some texts mix the sides, such as the reason for a freeze at one bank that quotes another bank's customer. Such a decision lists every bank it rests on, and the others get it without the free text. A bank can be registered once: a second sign-up for it is refused, because its approval would let a stranger in.
 
 **Secrets.** Passwords are stored as scrypt hashes, and sessions as hashes of a random cookie. A bank token is deleted from our records as soon as the bank is connected.
 

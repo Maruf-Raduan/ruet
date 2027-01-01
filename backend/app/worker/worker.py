@@ -11,13 +11,12 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
-from app.city.client import CityClient
+from app.cases.services import Services
 from app.city.errors import CityError, CityOutcomeUnknown, CityUnavailable
-from app.db import Sessions
 from app.models import EventStatus, InboxEvent, Run, StepStatus
-from app.records.recorder import record_step
+from app.records.recorder import Scope, record_step
 from app.worker.catch_up import catch_up, has_gap, open_runs
-from app.worker.handlers import Context, handler_for
+from app.worker.handlers import handler_for
 from app.worker.lanes import lane_of
 
 logger = logging.getLogger(__name__)
@@ -29,14 +28,12 @@ LaneKey = tuple[int, str]
 
 
 class Worker:
-    def __init__(
-        self, sessions: Sessions, city: CityClient, city_url: str, retry_delay: float = 1.0
-    ) -> None:
-        self._sessions = sessions
-        self._city = city
+    def __init__(self, services: Services, city_url: str, retry_delay: float = 1.0) -> None:
+        self._sessions = services.sessions
+        self._city = services.city
         self._city_url = city_url
         self._retry_delay = retry_delay
-        self._context = Context(sessions, city)
+        self._services = services
         self._wake = asyncio.Event()
         self._lanes: dict[LaneKey, deque[InboxEvent]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
@@ -126,7 +123,7 @@ class Worker:
             run = await session.get_one(Run, event.run_id)
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
-                await handler_for(event.kind)(self._context, run, event)
+                await handler_for(event.kind)(self._services, run, event)
             except Exception as error:
                 logger.exception("%s n=%d failed, attempt %d", event.kind, event.n, attempt)
                 if not _worth_retrying(error) or attempt == MAX_ATTEMPTS:
@@ -148,7 +145,7 @@ class Worker:
             if error:
                 row.error = f"{type(error).__name__}: {error}"
                 record_step(
-                    session, event, module="worker", name="EVENT_FAILED",
+                    session, Scope.of(event), module="worker", name="EVENT_FAILED",
                     status=StepStatus.FAILED,
                     summary=f"{event.kind} failed after {attempts} attempts",
                     detail={"n": event.n, "error": row.error},
