@@ -11,7 +11,7 @@ KINDS: dict[str, tuple[bool, int, dict[str, float]]] = {
     "new_mule_account": (True, 20, {
         "STORY_OF_THEFT": 0.9, "NEVER_DEALT_BEFORE": 0.95, "LEFT_QUICKLY": 0.8,
         "FAR_BUSIER": 0.7, "ABOVE_ITS_TYPE": 0.5, "QUIET_BEFORE": 0.7, "NEW_SENDERS": 0.6,
-        "OTHER_VICTIMS": 0.35, "SIM_CHANGED": 0.15,
+        "OTHER_VICTIMS": 0.35,
     }),
     "patient_thief": (True, 8, {
         "STORY_OF_THEFT": 0.85, "NEVER_DEALT_BEFORE": 0.8, "LEFT_QUICKLY": 0.15,
@@ -19,7 +19,7 @@ KINDS: dict[str, tuple[bool, int, dict[str, float]]] = {
     }),
     "taken_over_old_account": (True, 7, {
         "STORY_OF_THEFT": 0.85, "NEVER_DEALT_BEFORE": 0.85, "LEFT_QUICKLY": 0.75,
-        "FAR_BUSIER": 0.6, "NEW_SENDERS": 0.4, "SIM_CHANGED": 0.6,
+        "FAR_BUSIER": 0.6, "NEW_SENDERS": 0.4,
     }),
     "second_hop_of_theft": (True, 12, {
         "STORY_OF_THEFT": 0.85, "NEVER_DEALT_BEFORE": 0.7, "DEALT_BEFORE": 0.2,

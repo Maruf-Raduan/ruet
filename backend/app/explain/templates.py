@@ -94,6 +94,12 @@ THEFT = {
         "BANGLA": "থানায় জিডি করুন এবং এরপর কী করতে পারেন তা আপনার শাখায় গিয়ে জেনে নিন।",
         "BANGLISH": "Thanay GD korun ebong erpor ki korte paren ta apnar branch e giye jene nin.",
     },
+    "NEXT_WITH_REPORT": {
+        "ENGLISH": "We have your police report. Please ask your branch what you can do next.",
+        "BANGLA": "আপনার জিডির কপি আমরা পেয়েছি। এরপর কী করতে পারেন তা আপনার শাখায় গিয়ে জেনে নিন।",
+        "BANGLISH": "Apnar GD copy amra peyechi. Erpor ki korte paren ta apnar branch e giye "
+        "jene nin.",
+    },
 }
 
 
@@ -102,17 +108,18 @@ def caller_text(key: str, language: str) -> str:
     return texts.get(language, texts["ENGLISH"])
 
 
-def closing_text(outcome: str, language: str, state: FreezeState) -> str:
+def closing_text(outcome: str, language: str, state: FreezeState, has_report: bool = False) -> str:
     """The fixed text for the owner, with the freezes as they are stored."""
+    next_step = "NEXT_WITH_REPORT" if has_report else "NEXT"
     if state.stolen and state.total:
         parts = [
             ("PERMANENT", state.permanent),
             ("TEMPORARY", state.temporary),
             ("REST", max(0, state.stolen - state.total)),
-            ("NEXT", 1),
+            (next_step, 1),
         ]
     elif outcome in ("RECOVERED", "PARTIAL"):  # Nothing is frozen, so money came back
-        parts = [("CAME_BACK", 1), ("NEXT", 1)]
+        parts = [("CAME_BACK", 1), (next_step, 1)]
     else:
         return caller_text(outcome, language)
     texts = [THEFT[key].get(language, THEFT[key]["ENGLISH"]).format(amount=amount)

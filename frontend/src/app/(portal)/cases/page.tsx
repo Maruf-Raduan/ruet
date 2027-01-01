@@ -9,7 +9,7 @@ import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
 import { Button } from "@/components/ui/button";
 import { formatTaka, formatTime, readable } from "@/lib/format";
-import { useCases } from "@/lib/queries";
+import { useCases, useRuns } from "@/lib/queries";
 import type { CaseRow, Flag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -20,10 +20,13 @@ const STATUSES = [
 ];
 
 export default function CasesPage() {
-  const [run, setRun] = useState("");
+  const runs = useRuns();
+  // Nothing chosen yet means the newest run. "" means all runs.
+  const [chosen, setRun] = useState<string | null>(null);
+  const run = chosen ?? String(runs.data?.[0]?.id ?? "");
   const [status, setStatus] = useState("");
   const [flag, setFlag] = useState("");
-  const cases = useCases({ run, status, flag });
+  const cases = useCases({ run, status, flag }, !runs.isPending);
   const isFiltered = Boolean(run || status || flag);
 
   function clear() {
@@ -50,9 +53,9 @@ export default function CasesPage() {
             return <Empty title="No cases yet">A case appears here by itself when one of your customers or accounts is in it.</Empty>;
           }
           return (
-            <Empty title="No case matches these filters">
+            <Empty title={status || flag ? "No case matches these filters" : "No case in this run yet"}>
               <Button variant="outline" size="sm" className="mt-2" onClick={clear}>
-                Show all cases
+                Show the cases of all runs
               </Button>
             </Empty>
           );

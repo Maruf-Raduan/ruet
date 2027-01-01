@@ -49,6 +49,15 @@ NEXT_STEPS = {
     "RELEASED": "You can use the money again.",
     "RELEASE_REFUSED": "Visit your bank with papers that show where the money came from.",
 }
+# For a caller whose police report we already have
+NEXT_STEPS_WITH_REPORT = {
+    "RECOVERED": "We have your police report. Take a copy and your receipts to your branch, and "
+    "ask there how you can get the frozen money back.",
+    "PARTIAL": "We have your police report. Ask your branch what you can do about the rest. Never "
+    "share a PIN or code.",
+    "LOST": "We have your police report. Ask your branch what you can do next. Never share a PIN "
+    "or code.",
+}
 
 
 def seconds_left(work: CaseWork, at: datetime | None = None) -> float:
@@ -82,15 +91,17 @@ def is_last_chance(work: CaseWork) -> bool:
 async def close_case(work: CaseWork, result: CaseResult) -> None:
     first = work.messages[0]
     state = await stored_freezes(work, result)
+    has_report = has_police_report(work)
     facts = CaseFacts(
         outcome=result.outcome,
         language=first.understanding["language"],
         is_owner=result.is_owner,
-        for_caller=_for_caller(result, state),
+        for_caller=_for_caller(result, state, has_report),
         for_bank=_for_bank(work, result),
         own_accounts=work.own_accounts if result.is_owner else set(),
         other_names=result.other_names - {first.customer["name"]},
         freezes=state,
+        has_police_report=has_report,
     )  # fmt: skip
     message, bank_report, problems = await write_texts(
         work.services.llm,
@@ -153,7 +164,19 @@ def _for_bank(work: CaseWork, result: CaseResult) -> dict[str, Any]:
     return {name: value for name, value in facts.items() if value}
 
 
-def _for_caller(result: CaseResult, state: FreezeState) -> dict[str, Any]:
+def has_police_report(work: CaseWork) -> bool:
+    return any(
+        (file.get("facts") or {}).get("kind") == "POLICE_REPORT"
+        for holder in [*work.messages, *work.statements]
+        for file in holder.files
+    )
+
+
+def next_step(outcome: str, has_report: bool) -> str:
+    return (NEXT_STEPS_WITH_REPORT if has_report else {}).get(outcome, NEXT_STEPS[outcome])
+
+
+def _for_caller(result: CaseResult, state: FreezeState, has_report: bool = False) -> dict[str, Any]:
     if not result.is_owner:
         return {
             "what_happened": "We received the report and are acting on it. We can't share "
@@ -162,7 +185,7 @@ def _for_caller(result: CaseResult, state: FreezeState) -> dict[str, Any]:
             "report (GD).",
         }
     facts: dict[str, Any] = {"outcome": OUTCOME_IN_WORDS[result.outcome],
-                             "next_step": NEXT_STEPS[result.outcome]}  # fmt: skip
+                             "next_step": next_step(result.outcome, has_report)}  # fmt: skip
     if state.permanent:
         facts["frozen_permanently_taka"] = state.permanent
     if state.temporary:
@@ -174,7 +197,7 @@ def _for_caller(result: CaseResult, state: FreezeState) -> dict[str, Any]:
         facts["not_frozen_taka"] = max(0, state.stolen - state.total)
     else:
         facts["outcome"] = "Nothing is frozen, because money came back to your account"
-        facts["next_step"] = NEXT_STEPS["PARTIAL"]
+        facts["next_step"] = next_step("PARTIAL", has_report)
     if state.temporary:
         facts["outcome"] = (
             "Part or all of the money is held for a short time only, because the proof for a "

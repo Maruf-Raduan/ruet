@@ -23,6 +23,23 @@ _PROMISE = re.compile(
     re.IGNORECASE,
 )
 
+# "Your money can't be returned", said about money that is safe. What happens next to frozen money
+# is for the banks to say. Asking the branch how to get it back is fine.
+_NO_RETURN = re.compile(
+    r"\b(?:can(?:not|'t| not)|could(?:n't| not)|unable to|not possible to|won't|will not)\b"
+    r"[^.!?,]{0,40}\b(?:return|refund|give|bring|get|send|paid|got)\w*\b"
+    r"(?:[^.!?,]{0,30}\bback\b)?[^.!?,]{0,20}"
+    r"|\bferot\b[^.!?,]{0,40}\b(?:na|nai|ni|parini|parbo na|parchi na|hoyni|holo na)\b"
+    r"|ফেরত[^।.!?,]{0,40}(?:না|নি|নয়|নেই|নয়)(?![\u0980-\u09ff])",
+    re.IGNORECASE,
+)
+_RETURNED = re.compile(r"\b(?:return|refund|back|ferot)|ফেরত", re.IGNORECASE)
+
+
+def says_no_return(text: str) -> bool:
+    plain = unicodedata.normalize("NFC", text.replace("\u2019", "'"))
+    return any(_RETURNED.search(found.group()) for found in _NO_RETURN.finditer(plain))
+
 
 def plain_digits(text: str) -> str:
     """Bangla and other digits become 0 to 9."""

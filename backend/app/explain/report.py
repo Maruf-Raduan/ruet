@@ -46,7 +46,10 @@ def finished_actions(actions: list[Action]) -> list[str]:
             continue
         if action.type == "ASK_CALLER":
             asked = ASKED.get(action.request.get("info", ""))
-            told = {"AVAILABLE": "The caller told us", "NONE": "The caller could not give"}
+            told = {
+                "AVAILABLE": "The caller answered our question about",
+                "NONE": "The caller could not give",
+            }
             if asked and result.get("status") in told:
                 found.append(f"{told[result['status']]} {asked}")
         elif action.type in REQUESTS:

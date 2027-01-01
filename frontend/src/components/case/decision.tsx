@@ -44,12 +44,6 @@ export function DecisionDetails({ decision, caseId, canCorrect }: { decision: De
           {decision.model_view && ` The model found it ${MODEL_VIEWS[decision.model_view.view]}.`}
         </p>
       )}
-      {typeof decision.regression === "number" && (
-        <p>
-          A regression model trained on simulated cases puts the chance of theft at{" "}
-          <strong className="font-semibold">{Math.round(decision.regression * 100)}%</strong>. It does not change the decision.
-        </p>
-      )}
       {decision.signals.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
           <Signals title={isRelease ? "Reasons to lift the freeze" : "Reasons to freeze"} signals={supporting} empty="None" />
@@ -83,8 +77,22 @@ export function DecisionDetails({ decision, caseId, canCorrect }: { decision: De
           <span className="text-sm text-muted-foreground">{formatDayTime(correction.created_at)}</span>
         </p>
       ))}
+      {typeof decision.regression === "number" && <Experiment chance={decision.regression} />}
       {canCorrect && <CorrectionForm decisionId={decision.id} caseId={caseId} />}
     </div>
+  );
+}
+
+/** Runs beside the real score. No decision uses it, so it stays folded and last. */
+function Experiment({ chance }: { chance: number }) {
+  return (
+    <details className="text-sm text-muted-foreground">
+      <summary className="cursor-pointer">Experimental, not used in any decision</summary>
+      <p className="mt-1 max-w-[75ch]">
+        A small regression model gives a {Math.round(chance * 100)}% chance of theft. It has learned only from cases that we made up, so
+        don&apos;t rely on it. Officer corrections on real cases could train it properly later.
+      </p>
+    </details>
   );
 }
 

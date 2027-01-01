@@ -11,7 +11,7 @@ from app.cases.services import Services
 from app.city.schemas import FullAccount
 from app.explain.templates import caller_text
 from app.explain.writer import write_reply
-from app.llm.types import Link, LlmFailure, Prompt
+from app.llm.types import Link, LlmFailure, Prompt, Tier
 from app.models import Message, Notice, Run
 from app.records.recorder import Scope, record_step
 from app.rules.library import documents_of_run
@@ -22,10 +22,13 @@ SHOWN_TRANSFERS = 5
 
 PICK = """
 A bank customer asked a question. Choose the documents, at most three, whose titles promise an
-answer. Choose none if no title fits. `now` is the bank's date and time. Work out which date the
-question is about: today, unless it says otherwise. Put a document made for that date first, such
-as the schedule of a holiday that it falls in or next to. Add the document with the normal rules.
-Never choose a schedule for a time that is over.
+answer. Titles are short, so choose a document that may hold the answer, and none only if the
+question has nothing to do with any title. "Are you open on ...?" is a question about branch
+hours: choose the newest schedule or notice about hours that is in force or about to be. `now` is
+the bank's date and time. Work out which date the question is about: today, unless it says
+otherwise. Put a document made for that date first, such as the schedule of a holiday that it
+falls in or next to. Add the document with the normal rules. Never choose a schedule for a time
+that is over.
 """
 ANSWER = """
 You answer a bank customer. Write two to four short, polite sentences in the language named in
@@ -106,7 +109,8 @@ async def _documents(
     }
     choice = await services.llm.ask(
         Prompt("pick_documents", PICK, Choice,
-               {"question": message.text, "now": _in_words(message.city_time), "titles": titles}),
+               {"question": message.text, "now": _in_words(message.city_time), "titles": titles},
+               tier=Tier.STRONG),
         link,
     )  # fmt: skip
     if isinstance(choice, LlmFailure):
