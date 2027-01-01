@@ -13,6 +13,7 @@ One service for five banks. It reads customer messages, traces stolen money and 
 5. Read the bank documents once: `docker compose exec app python -m scripts.prepare_rules`. This takes about a minute and $1, and prints every difference from our reading by hand.
 6. Start a problem: `docker compose exec app python -m scripts.start_run test-1 --speed 9`. Several names play two at a time.
 7. See what was decided and why: `docker compose exec app python -m scripts.show_run R-1 --steps`
+8. Sum up one or more runs (cases, cases left open, time to first freeze, model cost): `docker compose exec app python -m scripts.report_run R-1`
 
 An optional `.env.local` overrides `.env`. A new Test Runner container gives a new key.
 
@@ -60,7 +61,7 @@ Start a problem on the server:
     cd backend
     uv run python scripts/check.py
 
-This lints and runs every test file side by side, each with its own test database. To check both LLM providers with real calls: `docker compose exec app python -m scripts.check_llm`
+This lints and runs every test file side by side, each with its own test database. To check both LLM providers with real calls: `docker compose exec app python -m scripts.check_llm`. To attack the real models with orders in messages and payment notes (about $1, no Docker): `uv run --env-file ../.env pytest -s tests/test_injection.py`
 
 ## Work on the front end
 

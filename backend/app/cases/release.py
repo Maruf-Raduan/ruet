@@ -290,12 +290,16 @@ async def _weigh(
     band = band_of_release(signals)
     if not work.answers("SOURCE_OF_MONEY"):
         return Band.LOW, None
+    senders = {payment.other for payment in payments}
     facts = {
         "account": behaviour.account.model_dump(mode="json", include={"type", "opened", "monthly"}),
         "frozen": freeze.model_dump(mode="json"),
         "frozen_payments": [t.model_dump(mode="json") for t in payments],
         "earlier_payments_in": [
-            t.model_dump(mode="json", exclude_none=True)
+            # Anyone can send a note. Only the sender's own notes say something about this money.
+            t.model_dump(
+                mode="json", exclude_none=True, exclude=None if t.other in senders else {"memo"}
+            )
             for t in behaviour.transfers
             if t.dir == "IN" and t.amount >= limits.NOTABLE_AMOUNT
         ][:20],

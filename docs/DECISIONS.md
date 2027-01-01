@@ -64,3 +64,4 @@ Each row was fixed in the general logic, not for the case.
 | No model could read the message, and strong records alone could still freeze for good | Hardening | Without any reading, only a temporary freeze |
 | A wrong key counted as a refusal, so the other provider was never asked | Hardening | Key and billing errors count as "unavailable" |
 | A model that hangs kept a case open past the end of the run | Hardening | Models get only the time that is left |
+| A stranger's payment note could stop the release of honest money | Hardening | When a release is judged, only notes by the sender of the frozen money are shown |
