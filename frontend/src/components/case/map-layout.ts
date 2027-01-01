@@ -2,19 +2,20 @@ import type { Account, Freeze, MoneyMapData, Transfer } from "@/lib/types";
 
 /** Banks are rows, and money flows from left to right. Each column is one move further on. */
 
-export const NODE = { width: 196, height: 92 };
-const COLUMN = 320;
-const ROW = NODE.height + 20;
-const LANE = { padding: 18, label: 92, gap: 10 };
+export const NODE = { width: 212, height: 104 };
+const COLUMN = 340;
+const GAP = 14; // Between two accounts of one bank
+const ROW = NODE.height + GAP;
+const LANE = { padding: 12, label: 84, gap: 8 };
 
 export type MapNode =
-  | { id: string; kind: "account"; account: Account; frozen: number; temporary: number }
+  | { id: string; kind: "account"; account: Account; frozen: number; temporary: number; sent: number }
   | { id: string; kind: "hidden"; bank: string }
   | { id: string; kind: "cash"; amount: number };
 
 export type Placed = MapNode & { x: number; y: number };
 export type Lane = { id: string; label: string; y: number; width: number; height: number };
-export type Flow = { id: string; from: string; to: string; amount: number; times: string[]; toCash: boolean };
+export type Flow = { id: string; from: string; to: string; amount: number; times: string[]; end: "account" | "hidden" | "cash" };
 
 const CASH = "CASH";
 const LIVE: Freeze["status"][] = ["STARTING", "ACTIVE", "UNDER_REVIEW"];
@@ -49,7 +50,7 @@ export function layOut(data: MoneyMapData): { nodes: Placed[]; lanes: Lane[]; fl
       used.set(depth, row + 1);
       placed.push({ ...node, x: LANE.label + depth * COLUMN, y: top + LANE.padding + row * ROW });
     }
-    const height = Math.max(...used.values()) * ROW - 20 + 2 * LANE.padding;
+    const height = Math.max(...used.values()) * ROW - GAP + 2 * LANE.padding;
     lanes.push({ id: `lane-${bank}`, label: bank === CASH ? "Cash" : bank, y: top, width, height });
     top += height + LANE.gap;
   }
@@ -63,8 +64,9 @@ function joinTransfers({ transfers }: MoneyMapData): Flow[] {
     const from = transfer.from_account ?? `hidden-${transfer.from_bank}`;
     const toCash = transfer.to_bank === CASH;
     const to = toCash ? CASH : (transfer.to_account ?? `hidden-${transfer.to_bank}`);
+    const end = toCash ? "cash" : transfer.to_account ? "account" : "hidden";
     const id = `${from}>${to}`;
-    const flow = flows.get(id) ?? { id, from, to, amount: 0, times: [], toCash };
+    const flow = flows.get(id) ?? { id, from, to, amount: 0, times: [], end };
     flow.amount += transfer.amount;
     flow.times.push(transfer.at);
     flows.set(id, flow);
@@ -85,6 +87,7 @@ function depthsOf(flows: Flow[], accounts: Account[]): Map<string, number> {
 
 function nodesOf({ accounts, freezes, transfers, cash_out }: MoneyMapData, flows: Flow[]): MapNode[] {
   const nodes = new Map<string, MapNode>();
+  const sentFrom = (id: string) => flows.filter((flow) => flow.from === id).reduce((sum, flow) => sum + flow.amount, 0);
   const frozenIn = (id: string, kind: Freeze["kind"]) =>
     freezes
       .filter((freeze) => freeze.account_id === id && freeze.kind === kind && LIVE.includes(freeze.status))
@@ -92,13 +95,13 @@ function nodesOf({ accounts, freezes, transfers, cash_out }: MoneyMapData, flows
   for (const account of accounts) {
     const id = account.account_id;
     const frozen = frozenIn(id, "PERMANENT") || (account.held ?? 0);
-    nodes.set(id, { id, kind: "account", account, frozen, temporary: frozenIn(id, "TEMPORARY") });
+    nodes.set(id, { id, kind: "account", account, frozen, temporary: frozenIn(id, "TEMPORARY"), sent: sentFrom(id) });
   }
   for (const id of flows.flatMap((flow) => [flow.from, flow.to])) {
     if (nodes.has(id)) continue;
     if (id === CASH) nodes.set(id, { id, kind: "cash", amount: cash_out });
     else if (id.startsWith("hidden-")) nodes.set(id, { id, kind: "hidden", bank: id.slice("hidden-".length) });
-    else nodes.set(id, { id, kind: "account", account: sender(id, transfers), frozen: 0, temporary: 0 });
+    else nodes.set(id, { id, kind: "account", account: sender(id, transfers), frozen: 0, temporary: 0, sent: sentFrom(id) });
   }
   return [...nodes.values()];
 }

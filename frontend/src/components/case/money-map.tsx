@@ -15,6 +15,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { ArrowRight, Banknote, CircleHelp, Snowflake, Timer, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
@@ -58,11 +59,18 @@ export function MoneyMap({ caseId, kind, openedAt }: { caseId: string; kind: Cas
 }
 
 function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
-  const { nodes, edges, height } = useMemo(() => draw(data, openedAt), [data, openedAt]);
+  const { nodes, edges, width, height } = useMemo(() => draw(data, openedAt), [data, openedAt]);
   // The drawing uses fixed sizes, so on a projector it grows with the rest of the page.
   const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
   return (
-    <Panel style={{ height: height * scale }}>
+    // As wide as the page, and as high as that needs: up to 1.25 times its own size, and one
+    // screen at most unless the text would get too small.
+    <Panel
+      style={{
+        aspectRatio: `${width} / ${height}`,
+        maxHeight: `min(${(height * 1.25) / 16}rem, max(95dvh, ${(height * 0.85) / 16}rem))`,
+      }}
+    >
       {/* The key fits the view again only when the map gets another shape. */}
       <ReactFlow
         key={nodes.length}
@@ -71,9 +79,9 @@ function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        fitViewOptions={{ padding: 0.03, maxZoom: scale }}
+        fitViewOptions={{ padding: 0.01, maxZoom: 1.25 * scale }}
         minZoom={0.3}
-        maxZoom={1.6}
+        maxZoom={2}
         nodesDraggable={false}
         nodesConnectable={false}
         nodesFocusable={false}
@@ -112,13 +120,17 @@ function draw(data: MoneyMapData, openedAt: string) {
   return {
     nodes: [...bands, ...boxes],
     edges: flows.map((flow) => arrow(flow, most, openedAt, data.judged_stolen)),
-    height: Math.min(560, Math.max(190, bottom + 24)),
+    width: lanes[0].width + 24,
+    height: bottom + 24,
   };
 }
 
+/** Broken lines lead to money that nobody can freeze: cash, or an account we can't see. */
+const DASHES: Record<Flow["end"], string | undefined> = { account: undefined, cash: "10 6", hidden: "3 6" };
+
 /** The more money, the thicker the arrow. Only stolen money has a colour. */
 function arrow(flow: Flow, most: number, openedAt: string, judgedStolen: boolean): FlowEdge {
-  const color = !judgedStolen ? "var(--input)" : flow.toCash ? "var(--lost-fill)" : "var(--moving-fill)";
+  const color = !judgedStolen ? "var(--input)" : flow.end === "cash" ? "var(--lost-fill)" : "var(--moving-fill)";
   const count = flow.times.length;
   const time = formatTimeNear(flow.times[0], openedAt);
   return {
@@ -126,9 +138,9 @@ function arrow(flow: Flow, most: number, openedAt: string, judgedStolen: boolean
     source: flow.from,
     target: flow.to,
     type: "flow",
-    data: { amount: formatTaka(flow.amount), time: count > 1 ? `${count} times from ${time}` : time },
-    style: { stroke: color, strokeWidth: 1.5 + 4.5 * (flow.amount / most) },
-    markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16, markerUnits: "userSpaceOnUse" },
+    data: { amount: formatTaka(flow.amount), time: count > 1 ? `${count} payments` : time },
+    style: { stroke: color, strokeWidth: 2.5 + 4 * (flow.amount / most), strokeDasharray: DASHES[flow.end] },
+    markerEnd: { type: MarkerType.ArrowClosed, color, width: 20, height: 20, markerUnits: "userSpaceOnUse" },
   };
 }
 
@@ -140,8 +152,8 @@ function FlowArrow({ data, style, markerEnd, ...ends }: EdgeProps<FlowEdge>) {
       <BaseEdge path={path} style={style} markerEnd={markerEnd} />
       <EdgeLabelRenderer>
         <p
-          className="absolute rounded-sm bg-card px-[6px] text-center text-[13px] leading-[16px] whitespace-nowrap"
-          style={{ transform: `translate(-100%, -50%) translate(${ends.targetX - 22}px, ${ends.targetY}px)` }}
+          className="absolute rounded-sm bg-card px-[6px] text-center text-[15px] leading-[18px] whitespace-nowrap"
+          style={{ transform: `translate(-100%, -50%) translate(${ends.targetX - 20}px, ${ends.targetY}px)` }}
         >
           <span className="block font-semibold">{data?.amount}</span>
           <span className="text-muted-foreground">{data?.time}</span>
@@ -153,82 +165,106 @@ function FlowArrow({ data, style, markerEnd, ...ends }: EdgeProps<FlowEdge>) {
 
 function LaneBand({ data: { lane } }: NodeProps<LaneNode>) {
   return (
-    <div className="h-full w-full rounded-md bg-muted/60 p-[12px]">
-      <p className="text-[16px] leading-[20px] font-semibold text-muted-foreground">{lane.label}</p>
+    <div className="h-full w-full rounded-md bg-muted/60 px-[12px] py-[10px]">
+      <p className="text-[18px] leading-[22px] font-semibold text-muted-foreground">{lane.label}</p>
     </div>
   );
 }
 
+/** Each kind has its own border, icon and words, so the map works without colour too. */
 function MoneyBox({ data: { node, judgedStolen } }: NodeProps<MoneyNode>) {
   return (
     <>
       <Handle type="target" position={Position.Left} className="invisible" />
       <div
         className={cn(
-          "flex h-full w-full flex-col overflow-hidden rounded-md border bg-popover px-[12px] pt-[8px] text-[15px] leading-[19px]",
-          node.kind === "account" && node.account.own && "border-2 border-primary",
-          node.kind === "hidden" && "border-dashed border-input bg-transparent",
-          node.kind === "cash" && judgedStolen && "border-lost-fill bg-lost-fill/15",
+          "flex h-full w-full flex-col overflow-hidden rounded-md border-2 border-input bg-popover text-[15px] leading-[19px]",
+          node.kind === "account" && node.frozen + node.temporary > 0 && "border-frozen-fill",
+          node.kind === "hidden" && "border-[3px] border-dashed bg-transparent",
+          node.kind === "cash" && "rounded-none border-[5px] border-double",
+          node.kind === "cash" && judgedStolen && "border-lost-fill",
         )}
       >
-        <BoxText node={node} judgedStolen={judgedStolen} />
+        {node.kind === "account" && <AccountBox node={node} judgedStolen={judgedStolen} />}
+        {node.kind === "hidden" && (
+          <>
+            <BoxText title="Unknown account">{node.bank} isn&apos;t connected</BoxText>
+            <Foot icon={CircleHelp}>We can&apos;t see it</Foot>
+          </>
+        )}
+        {node.kind === "cash" && (
+          <>
+            <BoxText title="Taken out as cash">{formatTaka(node.amount)}</BoxText>
+            <Foot icon={Banknote} className={judgedStolen ? "bg-lost-fill/25 text-lost" : undefined}>
+              {judgedStolen ? "Gone" : "Cash"}
+            </Foot>
+          </>
+        )}
       </div>
       <Handle type="source" position={Position.Right} className="invisible" />
     </>
   );
 }
 
-function BoxText({ node, judgedStolen }: { node: Placed; judgedStolen: boolean }) {
-  if (node.kind === "cash") {
-    return (
-      <>
-        <p className={cn("font-semibold", judgedStolen && "text-lost")}>Taken out as cash</p>
-        <p>{formatTaka(node.amount)} of the {judgedStolen ? "stolen" : "reported"} money</p>
-      </>
-    );
-  }
-  if (node.kind === "hidden") {
-    return (
-      <>
-        <p className="font-semibold">•••• ••••</p>
-        <p className="text-[13px] leading-[17px] text-muted-foreground">Unknown account. {node.bank} isn&apos;t connected.</p>
-      </>
-    );
-  }
+function BoxText({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="min-h-0 flex-1 px-[10px] pt-[6px]">
+      <p className="text-[17px] leading-[21px] font-semibold">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function Foot({ icon: Icon, className, children }: { icon: LucideIcon; className?: string; children: React.ReactNode }) {
+  return (
+    <p className={cn("flex items-center gap-[6px] bg-muted px-[10px] leading-[25px] font-semibold", className)}>
+      <Icon aria-hidden className="size-[16px] shrink-0" />
+      {children}
+    </p>
+  );
+}
+
+function AccountBox({ node, judgedStolen }: { node: Extract<Placed, { kind: "account" }>; judgedStolen: boolean }) {
   const { account, frozen, temporary } = node;
+  const isStart = account.role === "SOURCE" || account.role === "SENDER";
   const arrived = account.arrived ?? 0;
   return (
     <>
-      <p className="font-semibold">{account.account_id}</p>
-      <p className="truncate text-[13px] leading-[17px] text-muted-foreground">
-        {account.role === "SOURCE" || account.role === "SENDER" ? "The money left here" : account.owner || (!account.connected && "Bank isn't connected")}
-      </p>
-      {arrived > 0 && <p className="text-[13px] leading-[17px]">{formatTaka(arrived)} arrived</p>}
-      {frozen + temporary > 0 && (
-        <FrozenPart
-          frozen={frozen}
-          temporary={temporary}
-          whole={Math.max(arrived, frozen + temporary)}
-          judgedStolen={judgedStolen}
-        />
+      <BoxText title={account.account_id}>
+        <p className="truncate text-muted-foreground">
+          {isStart ? "The money left here" : account.owner || (!account.connected && "Bank isn't connected")}
+        </p>
+        {arrived > 0 && <p>{formatTaka(arrived)} arrived</p>}
+      </BoxText>
+      {frozen + temporary > 0 ? (
+        <>
+          <Foot icon={frozen > 0 ? Snowflake : Timer} className="bg-frozen-fill/25">
+            {formatTaka(frozen + temporary)} frozen{frozen === 0 && " for now"}
+          </Foot>
+          <FrozenShare frozen={frozen} temporary={temporary} whole={Math.max(arrived, frozen + temporary)} />
+        </>
+      ) : (
+        judgedStolen && account.role === "TRAIL" && arrived > 0 && <NotFrozen left={arrived - node.sent} />
       )}
     </>
   );
 }
 
-type FrozenProps = { frozen: number; temporary: number; whole: number; judgedStolen: boolean };
-
-/** The frozen part fills the foot of the box, as large as its share of what arrived. */
-function FrozenPart({ frozen, temporary, whole, judgedStolen }: FrozenProps) {
+function NotFrozen({ left }: { left: number }) {
+  if (left <= 0) return <Foot icon={ArrowRight}>All moved on</Foot>;
   return (
-    <div className={cn("relative -mx-[12px] mt-auto h-[22px]", judgedStolen ? "bg-moving-fill/25" : "bg-muted")}>
-      <div className="absolute inset-0 flex">
-        <span className="bg-frozen-fill/70" style={{ width: `${(frozen / whole) * 100}%` }} />
-        <span className="bg-frozen-stripes opacity-70" style={{ width: `${(temporary / whole) * 100}%` }} />
-      </div>
-      <p className="relative px-[12px] text-[13px] leading-[22px] font-semibold">
-        {formatTaka(frozen + temporary)} frozen{temporary > 0 && frozen === 0 && " for now"}
-      </p>
+    <Foot icon={ArrowRight} className="bg-moving-fill/30">
+      {formatTaka(left)} not frozen
+    </Foot>
+  );
+}
+
+/** How much of what arrived is frozen. Stripes mean only for a short time. */
+function FrozenShare({ frozen, temporary, whole }: { frozen: number; temporary: number; whole: number }) {
+  return (
+    <div className="flex h-[7px] shrink-0 bg-muted">
+      <span className="bg-frozen-fill" style={{ width: `${(frozen / whole) * 100}%` }} />
+      <span className="bg-frozen-stripes" style={{ width: `${(temporary / whole) * 100}%` }} />
     </div>
   );
 }

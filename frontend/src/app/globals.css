@@ -176,6 +176,10 @@
   --xy-controls-button-border-color: var(--border);
 }
 
+.react-flow .react-flow__attribution a {
+  color: var(--muted-foreground);
+}
+
 /* On a projector or a large screen people sit further away, so everything grows together. */
 @media (min-width: 1600px) {
   html {
