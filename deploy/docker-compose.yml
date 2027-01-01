@@ -17,16 +17,25 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # Counters only: the city's request limit and wrong passwords. Nothing here needs keeping.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+
   app:
     build: ..
     image: golden-hour-app
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     # CITY_URL, CITY_KEY, the LLM keys and the first logins
     env_file: ${ENV_FILE:?}
     environment:
       DATABASE_URL: postgresql+asyncpg://golden:${DB_PASSWORD:?}@db:5432/golden_hour
+      REDIS_URL: redis://redis:6379/0
     restart: unless-stopped
 
   # Started by deploy.sh as soon as the deployed version has the Next.js front end.

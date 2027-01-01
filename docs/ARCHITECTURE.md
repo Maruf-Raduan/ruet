@@ -33,6 +33,7 @@ flowchart LR
 | `worker/lanes.py` | Decide which events must wait for each other |
 | `worker/catch_up.py` | Fetch missed events from the city's inbox |
 | `worker/handlers.py` | What to do for each kind of event |
+| `redis_store.py` | Optional Redis for the city request limit and wrong-password count. Without it, memory is used |
 | `city/client.py` | The only module that calls the city: types, limits, timeouts, retries |
 | `llm/` | The only door to an LLM: quoting, schemas, retry, fallback, cost |
 | `rules/extract.py` | Strong model: document to rules. Plain checks catch invented passages |
@@ -52,7 +53,7 @@ flowchart LR
 | `explain/report.py` | What a bank report may say: finished facts in plain words |
 | `cases/questions.py` | Questions and account information, without a case. Answers for the date asked about |
 | `cases/timer.py`, `clock.py` | City time, and a new look at open cases every two city minutes |
-| `assess/` | Facts about an account, weighted signals, the strong model's view |
+| `assess/` | Facts about an account, weighted signals, the strong model's view, a shadow regression model |
 | `actions/gate.py` | The rule in force plus our evidence: ready requests, or what is missing |
 | `actions/executor.py` | Start each action once, also after a crash or a lost answer |
 | `records/recorder.py` | The one way to write a step |
@@ -96,6 +97,8 @@ flowchart LR
 **Re-plan on every event.** There is no script per case. Every event and the timer call `advance(case)`. It loads the stored state, looks the accounts up again and starts only what is missing. One lock per case. Every action is saved before it is sent, under a key made from run, case, type and purpose, so a repeat finds the saved one. After a lost answer we ask the city which actions the case has.
 
 **Who decides what.** Code finds facts and turns them into signals with a direction, a weight, a reason and evidence. The sum gives a band: HIGH from 60, MEDIUM from 35. One signal alone never gives more than LOW, and HIGH also needs a sign in the account's own behaviour, so a story alone can't freeze anybody for good. Only MEDIUM goes to the strong model, which can move it by one band and must name its doubts. HIGH is frozen. MEDIUM gets a temporary freeze if the bank has one. LOW gets none. The weights are our judgement, not learned, and live in `assess/weights.py`.
+
+**Second opinion (shadow mode).** A logistic regression in `assess/regression.py` is trained on made-up cases from `assess/simulate.py`. Officers see its chance of theft next to the score. No decision uses it: its training data is our own assumptions, not real fraud.
 
 **Officers can correct us, but only as advice.** When an account is unclear, `_judge` looks for corrections by officers of the same bank on accounts with mostly the same signals, also from earlier runs. The model gets them as quoted data, and the decision saves which ones it was shown. They can't do more than the model can: move the band by one step. The policy gate comes after that and still wants the bank's proof. Accounts that code finds clear never reach the model, so a correction has no effect on them.
 

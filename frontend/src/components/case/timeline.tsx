@@ -33,7 +33,7 @@ function Steps({ items, data, canCorrect }: { items: TimelineItem[]; data: CaseD
   return (
     <ol>
       {items.map((item, index) => (
-        <li key={`${item.at}-${item.kind}-${item.decision_id ?? item.text}`} className="grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2">
+        <li key={`${item.at}-${item.kind}-${item.decision_id ?? item.text}`} className="grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-3">
           <time dateTime={item.at} className="pt-1.5 text-right text-muted-foreground">
             {formatTime(item.at)}
           </time>
@@ -62,8 +62,8 @@ function Entry({ item, data, canCorrect }: { item: TimelineItem; data: CaseDetai
     const decision = data.decisions.find(({ id }) => id === item.decision_id);
     if (!decision) return null;
     return (
-      <details className="rounded-md border bg-card open:pb-3">
-        <summary className="cursor-pointer px-3 py-2">
+      <details className="rounded-lg border bg-card open:pb-4">
+        <summary className="cursor-pointer px-4 py-3">
           <span className="font-semibold">{decisionTitle(decision)}</span>
           {decision.corrections.length > 0 && (
             <span className="ml-2">

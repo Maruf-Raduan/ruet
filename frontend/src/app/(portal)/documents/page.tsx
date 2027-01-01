@@ -1,5 +1,6 @@
 "use client";
 
+import { ExternalLink, Search } from "lucide-react";
 import { useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { Page, Panel, Tag, type Tone } from "@/components/page";
@@ -36,14 +37,17 @@ export default function DocumentsPage() {
       intro="The bank rules that the service follows, and the rules it read in each one."
       actions={
         <>
-          <Input
-            type="search"
-            aria-label="Search documents"
-            placeholder="Search id, title or issuer"
-            className="w-60 bg-card"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              aria-label="Search documents"
+              placeholder="Search id, title or issuer"
+              className="w-72 bg-card pl-9"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
           <RunSelect value={run} onChange={changeRun} allLabel="Before any run" />
         </>
       }
@@ -60,7 +64,7 @@ export default function DocumentsPage() {
           const open = found.find((row) => row.id === selected) ?? found[0];
           return (
             <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-              <Panel className="max-h-[calc(100dvh-8.5rem)] overflow-y-auto">
+              <Panel className="max-h-[calc(100dvh-10rem)] overflow-y-auto">
                 <DocumentList rows={found} openId={open.id} onOpen={setSelected} />
               </Panel>
               <DocumentView id={open.id} />
@@ -82,7 +86,7 @@ function DocumentList({ rows, openId, onOpen }: { rows: DocumentRow[]; openId: n
             aria-current={row.id === openId}
             onClick={() => onOpen(row.id)}
             className={cn(
-              "w-full px-3 py-2 text-left -outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2",
+              "w-full px-4 py-3 text-left -outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2",
               row.id === openId && "bg-accent",
             )}
           >
@@ -108,10 +112,10 @@ function DocumentView({ id }: { id: number }) {
     <div className="min-w-0">
       <QueryState query={document}>
         {(data) => (
-          <Panel className="p-5">
+          <Panel className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold">{data.title}</h2>
+                <h2 className="text-2xl leading-snug font-bold">{data.title}</h2>
                 <p className="text-muted-foreground">
                   {data.document_id} by {data.issuer}, issued {formatDay(data.issued)}, in force from {formatDay(data.effective)}
                   {data.replaced_by && `. Replaced by ${data.replaced_by}`}
@@ -122,8 +126,9 @@ function DocumentView({ id }: { id: number }) {
                   href={`/api/documents/${data.id}/file`}
                   target="_blank"
                   rel="noreferrer"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                 >
+                  <ExternalLink aria-hidden />
                   Open the PDF
                 </a>
               )}

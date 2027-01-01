@@ -1,0 +1,26 @@
+{
+  "trained_on": "8000 simulated cases, no real data",
+  "accuracy_on_simulated_test": 0.901,
+  "intercept": -2.6656,
+  "weights": {
+    "STORY_OF_THEFT": 2.2089,
+    "STORY_CONFIRMED": -0.0243,
+    "TRADE_DISPUTE": -1.1069,
+    "RECORD_CONTRADICTS": -1.3471,
+    "AMOUNT_DIFFERS": -0.921,
+    "STORY_CHANGED": -1.3338,
+    "LONG_HISTORY": -1.3593,
+    "DEALT_BEFORE": -0.4265,
+    "NEVER_DEALT_BEFORE": 0.6986,
+    "FROM_SUSPECT_ACCOUNT": 2.0887,
+    "OTHER_VICTIMS": 1.9477,
+    "ESTABLISHED_SHOP": -1.1935,
+    "STEADY_AGENT": -1.359,
+    "LEFT_QUICKLY": 1.8224,
+    "FAR_BUSIER": 0.4098,
+    "ABOVE_ITS_TYPE": -0.5575,
+    "QUIET_BEFORE": 1.3143,
+    "NEW_SENDERS": -0.0798,
+    "SIM_CHANGED": 1.6702
+  }
+}

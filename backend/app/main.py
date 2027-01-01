@@ -18,6 +18,7 @@ from app.llm.client import create_llm
 from app.masking import configure_logging
 from app.portal.api import router as portal_router
 from app.portal.seed import seed_portal
+from app.redis_store import store as redis_store
 from app.worker.worker import Worker
 
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             timer_task.cancel()
             await asyncio.gather(app.state.worker_task, timer_task, return_exceptions=True)
             await city.close()
+            await redis_store.close()
             await engine.dispose()
 
     app = FastAPI(title="Golden Hour", lifespan=lifespan)

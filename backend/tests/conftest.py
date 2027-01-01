@@ -8,10 +8,17 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db import Sessions, create_engine, create_sessions, create_tables
+from app.redis_store import store
 
 SERVER = os.getenv("TEST_DATABASE_SERVER", "postgresql+asyncpg://golden:golden@127.0.0.1:5433")
 # Each pytest process can have its own database, so test files can run side by side.
 DATABASE = os.getenv("TEST_DATABASE", "golden_hour_test")
+
+
+@pytest.fixture(autouse=True)
+def no_shared_redis(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Counts in a real Redis would carry over from one test to the next."""
+    monkeypatch.setattr(store, "_url", "")
 
 
 @pytest.fixture

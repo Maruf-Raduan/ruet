@@ -33,10 +33,10 @@ export default function FailuresPage() {
 function FailedSteps({ steps }: { steps: Failures["steps"] }) {
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold">Steps</h2>
+      <h2 className="mb-3 text-lg font-bold">Steps</h2>
       <Panel className="divide-y">
         {steps.map((step) => (
-          <details key={step.id} className="group px-3 py-2">
+          <details key={step.id} className="group px-5 py-3">
             <summary className="cursor-pointer">
               <span className="font-medium">{plainWords(step.name)}</span> {readable(step.summary)}
               <span className="ml-3 text-sm text-muted-foreground">
@@ -58,7 +58,7 @@ function FailedSteps({ steps }: { steps: Failures["steps"] }) {
 function FailedCalls({ calls }: { calls: Failures["llm_calls"] }) {
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold">LLM calls</h2>
+      <h2 className="mb-3 text-lg font-bold">LLM calls</h2>
       <Panel>
         <Table>
           <TableHeader>

@@ -16,7 +16,7 @@ export default function SignUpPage() {
             name="bank"
             required
             defaultValue=""
-            className="h-10 w-full rounded-md border border-input bg-card px-2.5 outline-ring focus-visible:outline-2"
+            className="h-11 w-full rounded-lg border border-input bg-card px-2.5 outline-ring focus-visible:outline-2"
           >
             <option value="" disabled>
               Choose your bank

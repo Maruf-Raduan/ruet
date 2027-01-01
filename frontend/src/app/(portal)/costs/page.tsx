@@ -27,7 +27,7 @@ function CostReport({ costs }: { costs: Costs }) {
   return (
     <div className="space-y-6">
       <p className="max-w-[75ch] text-lg">
-        <strong className="text-2xl font-semibold">{formatUsd(costs.total_usd)}</strong> for {costs.calls} calls
+        <strong className="text-[1.75rem] font-bold">{formatUsd(costs.total_usd)}</strong> for {costs.calls} calls
         {costs.failed_calls > 0 && `, ${costs.failed_calls} of them failed`}. Of this, {formatUsd(costs.outside_cases_usd)} was
         spent outside cases, such as reading bank documents.
         {costs.by_case.length > 0 && ` A case costs ${formatUsd(perCase)} on average.`}
@@ -66,7 +66,7 @@ type Row = { key: string; name: string; calls: number; cost: string };
 function CostTable({ title, head, rows, empty }: { title: string; head: string; rows: Row[]; empty?: string }) {
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold">{title}</h2>
+      <h2 className="mb-3 text-lg font-bold">{title}</h2>
       {rows.length === 0 ? (
         <p className="text-muted-foreground">{empty}</p>
       ) : (

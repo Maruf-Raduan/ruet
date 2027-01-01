@@ -1,5 +1,6 @@
 "use client";
 
+import { RotateCw, TriangleAlert } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,10 +35,12 @@ export function QueryState<T>({
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="mb-3 flex items-center gap-3 border-l-4 border-lost-fill bg-card px-3 py-2">
+    <div role="alert" className="mb-3 flex items-center gap-3 rounded-md border border-lost-fill/40 bg-lost-fill/10 px-4 py-3">
+      <TriangleAlert aria-hidden className="size-4 shrink-0 text-lost" />
       <p className="text-lost">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={() => onRetry()}>
+          <RotateCw aria-hidden />
           Try again
         </Button>
       )}
@@ -47,7 +50,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-md border border-dashed border-input px-6 py-10">
+    <div className="rounded-xl border border-dashed border-input bg-card px-6 py-12">
       <p className="text-lg font-semibold">{title}</p>
       {children && <p className="mt-1 max-w-[65ch] text-muted-foreground">{children}</p>}
     </div>

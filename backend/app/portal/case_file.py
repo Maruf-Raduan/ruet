@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.assess.regression import theft_probability
 from app.masking import mask_text
 from app.models import (
     AccountNode,
@@ -261,6 +262,8 @@ class CaseFile:
             "subject": decision.subject, "decision": decision.decision,
             "reason": decision.reason, "score": decision.score, "band": decision.band,
             "signals": [self._signal(signal, bank) for signal in decision.signals],
+            # Shadow mode: shown to officers, never used to decide. A cut view drops it.
+            "regression": theft_probability({signal["name"] for signal in decision.signals}),
             # The model is asked only when the code finds the evidence unclear.
             "unsure": decision.band == "MEDIUM" or decision.model_view is not None,
             "model_view": decision.model_view, "documents": decision.documents,

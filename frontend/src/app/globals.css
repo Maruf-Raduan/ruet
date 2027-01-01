@@ -2,13 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The portal has a light theme only. This keeps the `dark:` classes in components/ui switched
+   off, even on a computer that prefers dark colours. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* One family for Latin and Bangla, so a customer's words look at home in the page. */
-  --font-sans: "Anek Bangla Variable", "Nirmala UI", system-ui, sans-serif;
+  /* Latin comes from the first family and Bangla from the second. */
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans Bengali Variable", "Nirmala UI", system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --color-moving: var(--moving);
   --color-moving-fill: var(--moving-fill);
@@ -50,76 +52,46 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Colour has one job here: to say where stolen money is. Gold is still moving, ice is
-   frozen, rust is gone. Everything else stays in quiet ink and mist. */
+/* Colour has one job here: to say where stolen money is. Gold is still moving, blue is
+   frozen, red is gone. Everything else is white paper and dark ink. */
 :root {
-  --mist: #e7ecef;
-  --paper: #fbfcfd;
-  --ink: #14273a;
-  --moving: #9a6200;
-  --moving-fill: #eeb033;
-  --frozen: #12608f;
-  --frozen-fill: #4ba3d3;
-  --lost: #9c3526;
-  --lost-fill: #c0604f;
-  --safe: #2b6a52;
+  --ink: #101b2d;
+  --moving: #8a5300;
+  --moving-fill: #f2ac1f;
+  --frozen: #0b5c99;
+  --frozen-fill: #3b9bd9;
+  --lost: #a92d22;
+  --lost-fill: #d4564a;
+  --safe: #17694a;
 
-  --background: var(--mist);
+  --background: #f7f8fa;
   --foreground: var(--ink);
-  --card: var(--paper);
+  --card: #ffffff;
   --card-foreground: var(--ink);
   --popover: #ffffff;
   --popover-foreground: var(--ink);
-  --primary: #1d3f5e;
-  --primary-foreground: #f6f9fb;
-  --secondary: #d9e1e7;
+  --primary: #173b63;
+  --primary-foreground: #ffffff;
+  --secondary: #edf0f5;
   --secondary-foreground: var(--ink);
-  --muted: #dfe6ea;
-  --muted-foreground: #4c6072;
-  --accent: #d5e0e8;
+  --muted: #f0f2f6;
+  --muted-foreground: #505d70;
+  --accent: #e9eef6;
   --accent-foreground: var(--ink);
   --destructive: var(--lost);
-  --border: #c8d3da;
-  --input: #a9b8c3;
-  --ring: #2f7fb1;
-  --radius: 0.375rem;
-  --sidebar: #17304a;
-  --sidebar-foreground: #c6d4e0;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: var(--ink);
-  --sidebar-accent: #26476a;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2b4a69;
-  --sidebar-ring: #8cc4e6;
+  --border: #e0e4eb;
+  --input: #bcc4d1;
+  --ring: #2a6fc0;
+  --radius: 0.5rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #465366;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef2f8;
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
   color-scheme: light;
-}
-
-.dark {
-  --mist: #122030;
-  --paper: #1a2c3f;
-  --ink: #e3ebf1;
-  --moving: #f0bb55;
-  --moving-fill: #d99a26;
-  --frozen: #86c9ee;
-  --frozen-fill: #3f92c2;
-  --lost: #ee9d8e;
-  --lost-fill: #b9584a;
-  --safe: #86cbb0;
-
-  --popover: #22374d;
-  --primary: #a9d3ec;
-  --primary-foreground: #10202f;
-  --secondary: #2a4058;
-  --muted: #24394e;
-  --muted-foreground: #a3b5c4;
-  --accent: #2c455e;
-  --border: #30485f;
-  --input: #4a647d;
-  --ring: #8cc4e6;
-  --sidebar: #0e1a28;
-  --sidebar-accent: #223a53;
-  --sidebar-border: #22364a;
-  color-scheme: dark;
 }
 
 @layer base {
@@ -127,7 +99,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground text-[0.9375rem] leading-snug;
+    @apply bg-background text-foreground text-[0.9375rem] leading-normal;
     font-variant-numeric: tabular-nums;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -141,6 +113,12 @@
   html {
     @apply font-sans;
   }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
 }
 
 /* A short freeze looks like frozen money that isn't solid yet. */
@@ -148,7 +126,7 @@
   background: repeating-linear-gradient(
     135deg,
     var(--frozen-fill) 0 5px,
-    color-mix(in srgb, var(--frozen-fill) 35%, var(--paper)) 5px 9px
+    color-mix(in srgb, var(--frozen-fill) 35%, var(--card)) 5px 9px
   );
 }
 

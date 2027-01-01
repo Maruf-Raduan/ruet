@@ -17,12 +17,14 @@ import { Button } from "@/components/ui/button";
 /** A button that says what will happen before it happens. */
 export function ConfirmButton({
   label,
+  icon,
   title,
   description,
   disabled,
   onConfirm,
 }: {
   label: string;
+  icon?: React.ReactNode;
   title: string;
   description: string;
   disabled?: boolean;
@@ -38,6 +40,7 @@ export function ConfirmButton({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="destructive" size="sm" disabled={disabled} />}>
+        {icon}
         {label}
       </AlertDialogTrigger>
       <AlertDialogContent>

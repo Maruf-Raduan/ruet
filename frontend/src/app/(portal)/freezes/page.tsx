@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Countdown, endsLater } from "@/components/case/countdown";
 import { freezeStatusOf } from "@/components/case/labels";
 import { Page, Panel, Tag } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatTaka, formatTime, minutesBetween } from "@/lib/format";
+import { formatTaka, formatTime } from "@/lib/format";
 import { useFreezes } from "@/lib/queries";
 import type { FreezeRow } from "@/lib/types";
 
@@ -81,7 +82,6 @@ function FreezeLine({ row }: { row: FreezeRow }) {
 function Duration({ row: { freeze, city_now } }: { row: FreezeRow }) {
   if (freeze.kind === "PERMANENT") return "Until lifted";
   if (!freeze.ends_at) return "Short time";
-  const left = minutesBetween(city_now, freeze.ends_at);
-  const end = formatTime(freeze.ends_at);
-  return left >= 0 ? <Tag tone="moving">{`${left} min left, until ${end}`}</Tag> : `Until ${end}`;
+  if (endsLater(freeze, city_now)) return <Countdown freeze={{ ...freeze, ends_at: freeze.ends_at }} now={city_now} />;
+  return `Until ${formatTime(freeze.ends_at)}`;
 }

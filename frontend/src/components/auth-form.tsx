@@ -14,10 +14,13 @@ import type { Me } from "@/lib/types";
 export function AuthLayout({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="flex flex-col justify-between gap-10 bg-sidebar p-8 text-sidebar-foreground md:p-12">
-        <p className="text-lg font-semibold text-white">Golden Hour</p>
+      <aside className="flex flex-col justify-between gap-10 border-border bg-card p-8 text-muted-foreground max-md:border-b md:border-r md:p-12">
+        <p className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground">
+          <span aria-hidden className="size-2.5 rounded-full bg-moving-fill" />
+          Golden Hour
+        </p>
         <div>
-          <p className="max-w-[18ch] text-4xl leading-[1.1] font-semibold text-white">
+          <p className="max-w-[18ch] text-4xl leading-[1.15] font-bold tracking-tight text-balance text-foreground">
             Stolen money is cashed out in minutes.
           </p>
           <ul className="mt-8 space-y-2">
@@ -53,7 +56,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
   return (
     <div className="space-y-1.5">
       <Label htmlFor={input.name}>{label}</Label>
-      <Input id={input.name} required className="h-10 bg-card" {...input} />
+      <Input id={input.name} required className="h-11 bg-card" {...input} />
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -86,7 +89,7 @@ export function AuthForm({ path, button, children }: { path: string; button: str
     <form onSubmit={submit} className="space-y-4">
       {error && <ErrorNote message={error} />}
       {children}
-      <Button type="submit" disabled={busy} className="h-10 w-full">
+      <Button type="submit" disabled={busy} className="h-11 w-full">
         {button}
       </Button>
     </form>

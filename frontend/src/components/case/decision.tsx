@@ -36,12 +36,18 @@ export function DecisionDetails({ decision, caseId, canCorrect }: { decision: De
   const isRelease = decision.decision.includes("RELEASE") || decision.decision === "KEEP_FREEZE";
   const used = decision.model_view?.corrections ?? [];
   return (
-    <div className="space-y-4 px-3 pt-1">
+    <div className="space-y-5 px-4 pt-1 leading-relaxed">
       {decision.band && (
         <p>
           The evidence {isRelease ? "for lifting the freeze" : "of theft"} is <strong className="font-semibold">{BANDS[decision.band]}</strong>
           {decision.score !== null && `, with a score of ${decision.score}`}.
           {decision.model_view && ` The model found it ${MODEL_VIEWS[decision.model_view.view]}.`}
+        </p>
+      )}
+      {typeof decision.regression === "number" && (
+        <p>
+          A regression model trained on simulated cases puts the chance of theft at{" "}
+          <strong className="font-semibold">{Math.round(decision.regression * 100)}%</strong>. It does not change the decision.
         </p>
       )}
       {decision.signals.length > 0 && (

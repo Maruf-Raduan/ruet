@@ -1,6 +1,9 @@
+import { ArrowRightLeft, CircleHelp, Clock, TriangleAlert } from "lucide-react";
 import { Tag, type Tone } from "@/components/page";
 import { minutesBetween } from "@/lib/format";
 import type { CaseRow, Flag, Freeze } from "@/lib/types";
+
+const FLAG_ICONS = { ENDING_SOON: Clock, MOVING: ArrowRightLeft, FAILED: TriangleAlert, UNSURE: CircleHelp };
 
 export const FLAGS: Record<Flag, { label: string; tone: Tone }> = {
   ENDING_SOON: { label: "Freeze ending soon", tone: "moving" },
@@ -30,13 +33,17 @@ export function CaseState({ row }: { row: Pick<CaseRow, "status" | "outcome"> })
 }
 
 export function FlagTags({ row }: { row: Pick<CaseRow, "flags" | "next_freeze_end" | "city_now"> }) {
-  return row.flags.map((flag) => (
-    <Tag key={flag} tone={FLAGS[flag].tone}>
-      {flag === "ENDING_SOON" && row.next_freeze_end
-        ? `Freeze ends in ${minutesBetween(row.city_now, row.next_freeze_end)} min`
-        : FLAGS[flag].label}
-    </Tag>
-  ));
+  return row.flags.map((flag) => {
+    const Icon = FLAG_ICONS[flag];
+    return (
+      <Tag key={flag} tone={FLAGS[flag].tone}>
+        <Icon aria-hidden className="mr-1 inline size-3.5 align-[-0.15em]" />
+        {flag === "ENDING_SOON" && row.next_freeze_end
+          ? `Freeze ends in ${minutesBetween(row.city_now, row.next_freeze_end)} min`
+          : FLAGS[flag].label}
+      </Tag>
+    );
+  });
 }
 
 const FREEZE_STATUS: Record<Freeze["status"], { label: string; tone: Tone }> = {

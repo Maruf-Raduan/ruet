@@ -24,8 +24,9 @@ import type { CaseRow, MoneyMapData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { NOT_STOLEN } from "./money-bar";
 import { layOut, NODE, type Flow, type Lane, type Placed } from "./map-layout";
+import { ReplayBar, useReplay, type Moment } from "./replay";
 
-type MoneyNode = Node<{ node: Placed; judgedStolen: boolean }, "money">;
+type MoneyNode = Node<{ node: Placed; judgedStolen: boolean; waiting?: boolean; isNow?: boolean }, "money">;
 type LaneNode = Node<{ lane: Lane }, "lane">;
 
 type FlowEdge = Edge<{ amount: string; time: string }, "flow">;
@@ -58,10 +59,18 @@ export function MoneyMap({ caseId, kind, openedAt }: { caseId: string; kind: Cas
 }
 
 function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
-  const { nodes, edges, height } = useMemo(() => draw(data, openedAt), [data, openedAt]);
+  const full = useMemo(() => draw(data, openedAt), [data, openedAt]);
+  const replay = useReplay(data);
+  const { nodes, edges } = useMemo(
+    () => (replay.shown === null ? full : until(full, data, openedAt, replay.moments.slice(0, replay.shown))),
+    [full, data, openedAt, replay.shown, replay.moments],
+  );
+  const { height } = full;
   // The drawing uses fixed sizes, so on a projector it grows with the rest of the page.
   const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
   return (
+    <>
+    {replay.moments.length > 1 && <ReplayBar replay={replay} openedAt={openedAt} />}
     <Panel style={{ height: height * scale }}>
       {/* The key fits the view again only when the map gets another shape. */}
       <ReactFlow
@@ -85,6 +94,7 @@ function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
         <Controls showInteractive={false} position="top-right" orientation="horizontal" />
       </ReactFlow>
     </Panel>
+    </>
   );
 }
 
@@ -114,6 +124,34 @@ function draw(data: MoneyMapData, openedAt: string) {
     edges: flows.map((flow) => arrow(flow, most, openedAt, data.judged_stolen)),
     height: Math.min(560, Math.max(190, bottom + 24)),
   };
+}
+
+/** The map as it was after these moments. Boxes keep their places, so nothing jumps. */
+function until(full: ReturnType<typeof draw>, data: MoneyMapData, openedAt: string, past: Moment[]) {
+  const last = past[past.length - 1];
+  const end = Date.parse(last.at);
+  const happened = (at: string) => Date.parse(at) <= end;
+  // A freeze of the same minute as the last payment comes in its own step.
+  const holds = past.filter((moment) => moment.isFreeze).length;
+  const freezes = data.freezes
+    .filter(({ status }) => status !== "RELEASED" && status !== "LAPSED")
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+    .slice(0, holds);
+  const then = { ...data, transfers: data.transfers.filter(({ at }) => happened(at)), freezes };
+  const soFar = draw(then, openedAt);
+  const known = new Map(soFar.nodes.map((node) => [node.id, node]));
+  const reached = new Set(soFar.edges.flatMap((edge) => [edge.source, edge.target]));
+  const nodes = full.nodes.map((node) => {
+    if (node.type !== "money") return node;
+    const early = known.get(node.id);
+    const box = early?.type === "money" ? early.data.node : node.data.node;
+    return {
+      ...node,
+      data: { ...node.data, node: { ...box, x: node.position.x, y: node.position.y }, waiting: !reached.has(node.id), isNow: node.id === last.account },
+    };
+  });
+  const edges = soFar.edges.map((edge) => ({ ...edge, animated: !last.isFreeze && edge.target === last.account }));
+  return { nodes, edges };
 }
 
 /** The more money, the thicker the arrow. Only stolen money has a colour. */
@@ -159,7 +197,7 @@ function LaneBand({ data: { lane } }: NodeProps<LaneNode>) {
   );
 }
 
-function MoneyBox({ data: { node, judgedStolen } }: NodeProps<MoneyNode>) {
+function MoneyBox({ data: { node, judgedStolen, waiting, isNow } }: NodeProps<MoneyNode>) {
   return (
     <>
       <Handle type="target" position={Position.Left} className="invisible" />
@@ -169,6 +207,9 @@ function MoneyBox({ data: { node, judgedStolen } }: NodeProps<MoneyNode>) {
           node.kind === "account" && node.account.own && "border-2 border-primary",
           node.kind === "hidden" && "border-dashed border-input bg-transparent",
           node.kind === "cash" && judgedStolen && "border-lost-fill bg-lost-fill/15",
+          "transition-[opacity,box-shadow] duration-500",
+          waiting && "opacity-25",
+          isNow && "ring-4 ring-frozen-fill/50",
         )}
       >
         <BoxText node={node} judgedStolen={judgedStolen} />

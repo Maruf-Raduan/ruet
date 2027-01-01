@@ -15,6 +15,7 @@ from app.db import Sessions
 from app.portal.access import Viewer
 from app.portal.models import Bank, BankStatus, LoginSession, Role, User
 from app.portal.passwords import hash_password, password_matches
+from app.redis_store import RedisStore, store
 from app.rules.select import BANKS
 
 COOKIE = "golden_hour_session"
@@ -149,15 +150,15 @@ async def sign_up(form: SignUp, request: Request, response: Response, sessions: 
 async def log_in(form: Login, request: Request, response: Response, sessions: Db) -> Me:
     address = request.client.host if request.client else ""
     key = (form.email, address)
-    if _failures.blocked(key):
+    if await _failures.blocked(key):
         raise HTTPException(429, "Too many wrong passwords. Try again in five minutes")
     async with sessions() as session:
         user = await session.scalar(select(User).where(User.email == form.email))
     if not await password_matches(form.password, user.password_hash if user else None):
-        _failures.add(key)
+        await _failures.add(key)
         raise HTTPException(401, "Wrong email or password")
     assert user is not None
-    _failures.clear(key)
+    await _failures.clear(key)
     await _start_session(sessions, request, response, user.id)
     return _me(_viewer(user))
 
@@ -183,25 +184,44 @@ async def me(viewer: SignedIn) -> Me:
 
 
 class FailureCounter:
-    """Recent wrong passwords per email and address. In memory: we run one process."""
+    """Recent wrong passwords per email and address. In memory, and in Redis if there is one,
+    so that a restart doesn't give a guesser a fresh start."""
 
-    def __init__(self) -> None:
+    def __init__(self, shared: RedisStore = store) -> None:
         self._times: dict[tuple[str, str], list[float]] = {}
+        self._shared = shared
 
-    def blocked(self, key: tuple[str, str]) -> bool:
-        return len(self._recent(key)) >= MAX_FAILURES
+    async def blocked(self, key: tuple[str, str]) -> bool:
+        if len(self._recent(key)) >= MAX_FAILURES:
+            return True
+        count = await self._shared.run(lambda redis: redis.get(_failure_key(key)))
+        return int(count or 0) >= MAX_FAILURES
 
-    def add(self, key: tuple[str, str]) -> None:
+    async def add(self, key: tuple[str, str]) -> None:
         for old in [old for old in self._times if not self._recent(old)]:
             del self._times[old]
         self._times[key] = [*self._recent(key), time.monotonic()]
 
-    def clear(self, key: tuple[str, str]) -> None:
+        async def count(redis):
+            async with redis.pipeline(transaction=True) as pipe:
+                pipe.incr(_failure_key(key))
+                pipe.expire(_failure_key(key), FAILURE_WINDOW_SECONDS)
+                await pipe.execute()
+
+        await self._shared.run(count)
+
+    async def clear(self, key: tuple[str, str]) -> None:
         self._times.pop(key, None)
+        await self._shared.run(lambda redis: redis.delete(_failure_key(key)))
 
     def _recent(self, key: tuple[str, str]) -> list[float]:
         since = time.monotonic() - FAILURE_WINDOW_SECONDS
         return [at for at in self._times.get(key, []) if at > since]
+
+
+def _failure_key(key: tuple[str, str]) -> str:
+    """Hashed, so that Redis holds no email address."""
+    return f"login-failures:{_digest('|'.join(key))}"
 
 
 _failures = FailureCounter()

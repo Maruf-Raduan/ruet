@@ -34,7 +34,7 @@ export default function CasesPage() {
 
   return (
     <Page title="Cases" intro="The most urgent ones come first." actions={<RunSelect value={run} onChange={setRun} />}>
-      <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+      <div className="mb-4 flex flex-wrap gap-x-8 gap-y-2">
         <Choices label="Status" options={STATUSES} value={status} onChange={setStatus} />
         <Choices
           label="Flag"
@@ -74,7 +74,7 @@ function Choices({
   onChange: (value: string) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
       {options.map((option) => (
         <Button
           key={option.value}
@@ -99,27 +99,27 @@ function CaseList({ rows }: { rows: CaseRow[] }) {
             <Link
               href={`/cases/${row.id}`}
               className={cn(
-                "grid gap-x-6 gap-y-1 border-l-4 px-4 py-3 -outline-offset-2 outline-ring hover:bg-accent/50 focus-visible:outline-2 lg:grid-cols-[minmax(0,1fr)_17rem]",
+                "grid gap-x-10 gap-y-3 border-l-4 px-5 py-4 -outline-offset-2 outline-ring hover:bg-accent/50 focus-visible:outline-2 lg:grid-cols-[minmax(0,1fr)_17rem]",
                 isUrgent(row) ? "border-moving-fill" : "border-transparent",
               )}
             >
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{row.city_case_id}</span>
+                  <span className="text-base font-bold">{row.city_case_id}</span>
                   <CaseState row={row} />
                   <FlagTags row={row} />
                   <span className="text-sm text-muted-foreground">
                     {row.bank}, {formatTime(row.opened_at)}, run {row.city_run_id}
                   </span>
                 </p>
-                <p className="mt-1 line-clamp-2">{readable(row.what_happened[0])}</p>
-                <p className="font-medium">{row.what_happened[1]}</p>
+                <p className="mt-2 line-clamp-2 max-w-[80ch] text-muted-foreground">{readable(row.what_happened[0])}</p>
+                <p className="mt-1 max-w-[80ch] font-semibold">{row.what_happened[1]}</p>
               </div>
               {row.money.stolen > 0 && (
                 <div className="self-center">
                   <p
                     className={cn(
-                      "mb-1 text-right text-lg leading-none font-semibold",
+                      "mb-2 text-right text-xl leading-none font-bold",
                       !row.judged_stolen && "text-muted-foreground",
                     )}
                   >

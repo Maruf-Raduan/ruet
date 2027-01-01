@@ -217,6 +217,8 @@ export type Decision = {
   score: number | null;
   band: "HIGH" | "MEDIUM" | "LOW" | null;
   signals: Signal[];
+  /** Chance of theft by the regression model, 0 to 1. It doesn't decide anything. */
+  regression?: number | null;
   alternatives: string[];
   evidence: string[];
   documents: { id: number; document_id: string; title: string; passages: string[] }[];

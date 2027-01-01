@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm";
 import { Page, Panel } from "@/components/page";
@@ -23,7 +24,10 @@ export default function NoticesPage() {
     <Page
       title="Notices"
       intro="The service uses your notices to answer customers' questions. A notice can never allow a freeze."
-      actions={<Button onClick={() => setEditing("new")}>Add notice</Button>}
+      actions={<Button onClick={() => setEditing("new")}>
+          <Plus aria-hidden />
+          Add notice
+        </Button>}
     >
       {remove.isError && <ErrorNote message={remove.error.message} />}
       <QueryState query={notices}>
@@ -35,7 +39,7 @@ export default function NoticesPage() {
           ) : (
             <Panel className="divide-y">
               {rows.map((notice) => (
-                <article key={notice.id} className="flex items-start justify-between gap-6 px-4 py-3">
+                <article key={notice.id} className="flex items-start justify-between gap-6 px-5 py-4">
                   <div className="min-w-0">
                     <h2 className="font-semibold">{notice.title}</h2>
                     <p className="max-w-[75ch] whitespace-pre-wrap">{notice.body}</p>
@@ -43,10 +47,12 @@ export default function NoticesPage() {
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Button variant="outline" size="sm" onClick={() => setEditing(notice)}>
+                      <Pencil aria-hidden />
                       Replace
                     </Button>
                     <ConfirmButton
                       label="Remove"
+                      icon={<Trash2 aria-hidden />}
                       title={`Remove "${notice.title}"?`}
                       description="The service stops using it in new answers."
                       disabled={remove.isPending}

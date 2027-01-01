@@ -1,5 +1,6 @@
 "use client";
 
+import { Ban, Check } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm";
 import { Page, Panel, Tag, type Tone } from "@/components/page";
 import { Empty, ErrorNote, QueryState } from "@/components/query-state";
@@ -67,6 +68,7 @@ function BankTable({ banks }: { banks: Bank[] }) {
                   {bank.status === "APPROVED" ? (
                     <ConfirmButton
                       label="Suspend"
+                      icon={<Ban aria-hidden />}
                       title={`Suspend the ${bank.code} portal?`}
                       description="Its officers lose access at once. The service keeps handling the bank's cases."
                       disabled={change.isPending}
@@ -74,6 +76,7 @@ function BankTable({ banks }: { banks: Bank[] }) {
                     />
                   ) : (
                     <Button size="sm" disabled={change.isPending} onClick={() => change.mutate({ id: bank.id, action: "approve" })}>
+                      <Check aria-hidden />
                       Approve
                     </Button>
                   )}

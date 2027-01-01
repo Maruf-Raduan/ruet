@@ -1,34 +1,34 @@
 "use client";
 
+import { Activity, CircleDollarSign, FileText, FolderSearch, Landmark, LogOut, Megaphone, Snowflake, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ErrorNote } from "@/components/query-state";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { useMe } from "@/lib/queries";
 import type { Me } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string };
+type NavItem = { href: string; label: string; icon: LucideIcon };
 
 const ADMIN_PAGES: NavItem[] = [
-  { href: "/banks", label: "Banks" },
-  { href: "/cases", label: "Cases" },
-  { href: "/freezes", label: "Freezes" },
-  { href: "/activity", label: "Activity" },
-  { href: "/failures", label: "Failures" },
-  { href: "/costs", label: "LLM cost" },
-  { href: "/documents", label: "Documents" },
+  { href: "/banks", label: "Banks", icon: Landmark },
+  { href: "/cases", label: "Cases", icon: FolderSearch },
+  { href: "/freezes", label: "Freezes", icon: Snowflake },
+  { href: "/activity", label: "Activity", icon: Activity },
+  { href: "/failures", label: "Failures", icon: TriangleAlert },
+  { href: "/costs", label: "LLM cost", icon: CircleDollarSign },
+  { href: "/documents", label: "Documents", icon: FileText },
 ];
 
 const OFFICER_PAGES: NavItem[] = [
-  { href: "/cases", label: "Cases" },
-  { href: "/freezes", label: "Freezes" },
-  { href: "/documents", label: "Documents" },
-  { href: "/notices", label: "Notices" },
+  { href: "/cases", label: "Cases", icon: FolderSearch },
+  { href: "/freezes", label: "Freezes", icon: Snowflake },
+  { href: "/documents", label: "Documents", icon: FileText },
+  { href: "/notices", label: "Notices", icon: Megaphone },
 ];
 
 export const pagesOf = (me: Me) => (me.role === "ADMIN" ? ADMIN_PAGES : OFFICER_PAGES);
@@ -67,13 +67,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
 function Sidebar({ me, pages }: { me: Me; pages: NavItem[] }) {
   const pathname = usePathname();
   return (
-    <aside className="flex shrink-0 gap-4 bg-sidebar p-3 text-sidebar-foreground max-md:items-center md:sticky md:top-0 md:h-dvh md:w-48 md:flex-col md:py-5">
+    <aside className="flex shrink-0 gap-6 border-sidebar-border bg-sidebar p-3 text-sidebar-foreground max-md:flex-wrap max-md:items-center max-md:justify-between max-md:gap-y-2 max-md:border-b md:sticky md:top-0 md:h-dvh md:w-56 md:flex-col md:border-r md:py-6">
       <div className="px-2">
-        <p className="font-semibold text-white">Golden Hour</p>
-        <p className="text-sm">{me.bank ?? "All banks"}</p>
+        <p className="flex items-center gap-2 text-lg leading-tight font-bold tracking-tight whitespace-nowrap text-foreground">
+          <span aria-hidden className="size-2.5 rounded-full bg-moving-fill" />
+          Golden Hour
+        </p>
+        <p className="pl-[1.125rem] text-sm">{me.bank ?? "All banks"}</p>
       </div>
-      <nav className="flex flex-1 gap-0.5 overflow-x-auto md:flex-col" aria-label="Main">
-        {pages.map(({ href, label }) => {
+      <nav className="flex flex-1 gap-1 overflow-x-auto max-md:order-last max-md:basis-full md:flex-col" aria-label="Main">
+        {pages.map(({ href, label, icon: Icon }) => {
           const current = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
@@ -81,20 +84,20 @@ function Sidebar({ me, pages }: { me: Me; pages: NavItem[] }) {
               href={href}
               aria-current={current ? "page" : undefined}
               className={cn(
-                "rounded-sm px-2 py-1.5 whitespace-nowrap outline-sidebar-ring hover:bg-sidebar-accent hover:text-white focus-visible:outline-2",
-                current && "bg-sidebar-accent font-medium text-white",
+                "flex items-center gap-2.5 rounded-md px-3 py-2 font-medium whitespace-nowrap outline-sidebar-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                current && "bg-sidebar-primary font-semibold text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
               )}
             >
+              <Icon aria-hidden className="size-[1.125rem] shrink-0 max-md:hidden" />
               {label}
             </Link>
           );
         })}
       </nav>
-      <div className="space-y-1 max-md:hidden">
-        <p className="truncate px-2 text-sm" title={me.email}>
+      <div className="space-y-1 border-t pt-3 max-md:hidden">
+        <p className="truncate px-3 text-sm font-semibold text-foreground" title={me.email}>
           {me.name}
         </p>
-        <ThemeToggle />
         <SignOut />
       </div>
       <div className="md:hidden">
@@ -113,7 +116,8 @@ function SignOut() {
     router.replace("/login");
   }
   return (
-    <Button variant="ghost" size="sm" className="w-full justify-start px-2 hover:bg-sidebar-accent hover:text-white" onClick={signOut}>
+    <Button variant="ghost" size="sm" className="w-full justify-start px-3" onClick={signOut}>
+      <LogOut aria-hidden />
       Sign out
     </Button>
   );
