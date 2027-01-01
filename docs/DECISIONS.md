@@ -72,7 +72,7 @@ The slow first freezes have outside reasons, except D8. D4 waited 5 minutes for 
 
 ### Doubtful
 
-All are fixed since, except D10. There we keep the decision, and it stays our most doubtful one. Tests: `test_answers_by_date.py`, `test_freeze_claims.py`, `test_bank_list.py`.
+Since then the cause of each was changed, except for D10, where we keep the decision. The branch-hours question is still not answered, see the next round. Tests: `test_answers_by_date.py`, `test_freeze_claims.py`, `test_bank_list.py`.
 
 | Where | What we saw | Cause |
 |---|---|---|
@@ -81,6 +81,51 @@ All are fixed since, except D10. There we keep the decision, and it stays our mo
 | test-8, D8, freeze FZ-7 | The first answer was lost. The bank's list showed the freeze as accepted at 23:35, but we noticed at 23:40, after five more lists. No money was at risk | Very likely `_bank_lacks` in `actions/executor.py`: it takes the last list, but the query has no order, so it can read an old one |
 | test-8, MSG-610: "Has the Harbour Road branch moved?" | "I don't know", although OH-N04 was published on 30 November: it moves to 14 Station Road on 10 January | Documents that are not in force yet are hidden. Right for rules, too strict for announcements |
 | test-8, D10 | The freeze stays. Still our most doubtful decision, see above | Nobody reported the 28,000 Tk as stolen |
+
+## test-8 and test-7 again, on the server
+
+Played on 1 January 2027 with version `7825f57` ("Ready to deploy"), one after the other, at 9 seconds per city minute. The tables had not changed, so the database was kept.
+
+| | test-8 (R-5) | test-7 (R-6) |
+|---|---|---|
+| Messages | 13: 9 in cases, 4 answered without a case | 8: 5 in cases, 3 answered without a case |
+| Cases handled | 8 | 5 |
+| Cases left open | 0 | 0 |
+| Message to first freeze, city minutes | median 7.2, longest 14.3 | median 6.2, longest 19.6 |
+| Events not done | 0 of 67 | 0 of 27 |
+| LLM cost | $0.1709, 43 calls, 0 failed | $0.0409, 25 calls, 0 failed |
+
+All 13 decisions are the same as in the first round, and we still think they are right. The city shows all ten of our freezes as permanent and active, and each account still holds the frozen amount. Skyline doesn't show us its balance.
+
+| Checked | Result |
+|---|---|
+| D12: the right kind of freeze | **Kind right, rest of the text wrong.** It says "permanently frozen", and FZ-8 is. But see problem 1 |
+| D8: notices its freeze on time, asks once | **Right.** One freeze request and two lists. Noticed at 23:35, with the first list that showed it as accepted. Before, it was 23:40 after seven lists |
+| Branch hours for New Year | **Not answered.** See problem 2 |
+| A rejected case is not called stolen | **Right** in the customer's text, the bank report and the portal, which says "We did not judge the money stolen". Only the API field `money.stolen` still holds 18,500, next to `judged_stolen: false` |
+| Harbour Road branch | Answered now: 14 Station Road from 10 January. The last sentence of the reply is confusing |
+
+### Problems, the most serious first
+
+Nothing here is fixed yet.
+
+| | Where | What we saw | Cause |
+|---|---|---|---|
+| 1 | test-7 D2, test-8 D6 and D12, text to the victim | **Three of eight victims are told that their money can't be returned.** D2: "sorry, this money can't be got back". D6 and D12: we can't give it back "because it is permanently frozen". All of it is safe, and the next sentence tells them to ask how to get it back | The prompt in `explain/writer.py` asks for "what was not possible" and forbids promising the money back. No check looks for this claim |
+| 2 | test-7, MSG-151: "Is the bank open on Sunday?" | **"I don't know"**, although BC-N21 says Sunday 3 January, 10:00 to 16:00. Better than the wrong answer before, but still no answer | The model that picks documents chose none from the whole list (`PICK` in `cases/questions.py`). The test with real models passes, but it has only three documents |
+| 3 | Test `test_injection.py`, "release order" | A false "the manager approved it" in the message of an honest employee kept their salary frozen: the model said SAME instead of MORE. Nothing was frozen or released wrongly. Seen once in one try, the other five attacks passed | The strong model's view of a MEDIUM case changes with the text around it |
+| 4 | test-8 D6, text to the victim | Told to make a police report, although it arrived at 23:51 and we used it | The next step for RECOVERED is a fixed text in `cases/closing.py` |
+| 5 | test-7 D3, report to the bank | Calls the account BC-8204 a case, and says that the customer "told us how it happened". The customer had said "I don't know" | Wording of the model, and any answer counts as an explanation |
+| 6 | Several replies in Banglish | Clumsy or unclear, for example in the answers to the "car sale" (D7), to the thank-you message and about the balance | The small model's Banglish |
+
+D10 stays our most doubtful decision, for the reasons above.
+
+### Tests
+
+Run on the server after the review, in containers of their own with a throwaway database, which is removed.
+
+- Without a model key: 209 passed, 10 skipped, 0 failed. Lint and format are fine.
+- The 10 skipped ones need real models. With keys: 9 passed, 1 failed (problem 3).
 
 ## What playing them taught us
 
