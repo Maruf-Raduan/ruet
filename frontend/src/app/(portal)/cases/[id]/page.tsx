@@ -9,7 +9,7 @@ import { Timeline } from "@/components/case/timeline";
 import { Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { ApiError } from "@/lib/api";
-import { formatTaka, formatTime, formatUsd, plainWords, readable } from "@/lib/format";
+import { formatTaka, formatTime, formatUsd, langOf, plainWords, readable } from "@/lib/format";
 import { useCase, useMe } from "@/lib/queries";
 import type { CaseDetail, CaseMessage, LinkedCase } from "@/lib/types";
 
@@ -28,7 +28,7 @@ export default function CasePage() {
           </Link>
         </Empty>
       ) : (
-        <QueryState query={query}>
+        <QueryState query={query} loading="Opening the case">
           {(data) => (
             <>
               <Top data={data} />
@@ -161,7 +161,9 @@ function Messages({ messages }: { messages: CaseMessage[] }) {
             <p className="text-sm text-muted-foreground">
               {headingOf(message)}, {formatTime(message.at)}
             </p>
-            <p className="whitespace-pre-wrap">{message.text || "Nothing to give."}</p>
+            <p lang={langOf(message.text)} className="whitespace-pre-wrap">
+              {message.text || "Nothing to give."}
+            </p>
             {message.files.length > 0 && <p className="text-sm text-muted-foreground">Files: {message.files.join(", ")}</p>}
           </li>
         ))}

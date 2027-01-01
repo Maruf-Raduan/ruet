@@ -14,7 +14,7 @@ export default function FailuresPage() {
   const failures = useFailures(run);
   return (
     <Page title="Failures" intro="Steps and LLM calls that did not work. Many are tried again." actions={<RunSelect value={run} onChange={setRun} />}>
-      <QueryState query={failures}>
+      <QueryState query={failures} loading="Loading the failures">
         {({ steps, llm_calls }) =>
           steps.length + llm_calls.length === 0 ? (
             <Empty title="Nothing has failed" />

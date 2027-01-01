@@ -20,7 +20,7 @@ export default function BanksPage() {
   const banks = useBanks();
   return (
     <Page title="Banks" intro="Approval opens a bank's portal. The service handles every connected bank's cases either way.">
-      <QueryState query={banks}>
+      <QueryState query={banks} loading="Loading the banks">
         {(rows) => (rows.length ? <BankTable banks={rows} /> : <Empty title="No bank has registered yet" />)}
       </QueryState>
     </Page>

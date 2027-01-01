@@ -14,7 +14,7 @@ export default function CostsPage() {
   const costs = useCosts(run);
   return (
     <Page title="LLM cost" intro="Estimated from tokens and the providers' list prices." actions={<RunSelect value={run} onChange={setRun} />}>
-      <QueryState query={costs}>
+      <QueryState query={costs} loading="Adding up the cost">
         {(data) => (data.calls === 0 ? <Empty title="No LLM calls yet" /> : <CostReport costs={data} />)}
       </QueryState>
     </Page>

@@ -1,5 +1,6 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { langOf } from "@/lib/format";
 
 /** The page already has a title and section headings, so headings in the text stay small. */
 const heading: Components["h1"] = ({ children }) => <h4 className="mt-5 font-semibold first:mt-0">{children}</h4>;
@@ -31,7 +32,7 @@ const components: Components = {
 /** Shows text from outside. HTML in it stays plain text. */
 export function Markdown({ text }: { text: string }) {
   return (
-    <div className="max-w-[75ch] space-y-3 leading-relaxed">
+    <div lang={langOf(text)} className="max-w-[75ch] space-y-3 not-lang-bn:leading-relaxed">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {text}
       </ReactMarkdown>

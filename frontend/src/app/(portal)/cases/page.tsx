@@ -43,7 +43,7 @@ export default function CasesPage() {
           onChange={(next) => setFlag(next === flag ? "" : next)}
         />
       </div>
-      <QueryState query={cases}>
+      <QueryState query={cases} loading="Loading the cases">
         {(rows) => {
           if (rows.length > 0) return <CaseList rows={rows} />;
           if (!isFiltered) {

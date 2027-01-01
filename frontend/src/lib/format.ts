@@ -52,3 +52,6 @@ export const readable = (text: string) =>
     .replace(/\b\d{4,}(?= (?:Tk|taka)\b)/gi, (digits) => taka.format(Number(digits)))
     .replace(/\b[A-Z]{2,}(?:_[A-Z]+)+\b/g, (code) => code.replaceAll("_", " ").toLowerCase())
     .replace(/(?<=Still missing: )[A-Z, a-z]+/, (names) => names.toLowerCase());
+
+/** For the `lang` attribute, which gives Bangla script its own size and line height. */
+export const langOf = (text: string) => (/[\u0980-\u09ff]/.test(text) ? "bn" : undefined);

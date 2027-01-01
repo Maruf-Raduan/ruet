@@ -46,7 +46,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }, [signedOut, client, router]);
 
-  if (signedOut || (!me.data && !me.isError)) return null;
+  if (signedOut) return null;
+  if (me.isPending) {
+    return (
+      <p role="status" className="p-8 text-muted-foreground">
+        Opening the portal…
+      </p>
+    );
+  }
   if (!me.data) {
     return (
       <div className="p-8">

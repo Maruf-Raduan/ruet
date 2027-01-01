@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { formatDayTime } from "@/lib/format";
+import { formatDayTime, langOf } from "@/lib/format";
 import { useChange, useNotices } from "@/lib/queries";
 import type { Notice } from "@/lib/types";
 
@@ -26,7 +26,7 @@ export default function NoticesPage() {
       actions={<Button onClick={() => setEditing("new")}>Add notice</Button>}
     >
       {remove.isError && <ErrorNote message={remove.error.message} />}
-      <QueryState query={notices}>
+      <QueryState query={notices} loading="Loading your notices">
         {(rows) =>
           rows.length === 0 ? (
             <Empty title="No notices yet">
@@ -37,8 +37,12 @@ export default function NoticesPage() {
               {rows.map((notice) => (
                 <article key={notice.id} className="flex items-start justify-between gap-6 px-4 py-3">
                   <div className="min-w-0">
-                    <h2 className="font-semibold">{notice.title}</h2>
-                    <p className="max-w-[75ch] whitespace-pre-wrap">{notice.body}</p>
+                    <h2 lang={langOf(notice.title)} className="font-semibold">
+                      {notice.title}
+                    </h2>
+                    <p lang={langOf(notice.body)} className="max-w-[75ch] whitespace-pre-wrap">
+                      {notice.body}
+                    </p>
                     <p className="mt-1 text-sm text-muted-foreground">Last changed {formatDayTime(notice.updated_at)}</p>
                   </div>
                   <div className="flex shrink-0 gap-2">

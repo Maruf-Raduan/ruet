@@ -41,7 +41,7 @@ const NO_PAYMENT: Record<CaseRow["kind"], string> = {
 export function MoneyMap({ caseId, kind, openedAt }: { caseId: string; kind: CaseRow["kind"]; openedAt: string }) {
   const map = useMoneyMap(caseId);
   return (
-    <QueryState query={map}>
+    <QueryState query={map} loading="Drawing the map">
       {(data) =>
         data.transfers.length === 0 ? (
           <Empty title="No payment traced yet">{NO_PAYMENT[kind]}</Empty>

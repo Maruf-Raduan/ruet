@@ -7,7 +7,7 @@ import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDay, formatTaka, plainWords } from "@/lib/format";
+import { formatDay, formatTaka, langOf, plainWords } from "@/lib/format";
 import { useDocument, useDocuments } from "@/lib/queries";
 import type { DocumentRow, DocumentStatus, Rule } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ export default function DocumentsPage() {
         </>
       }
     >
-      <QueryState query={documents}>
+      <QueryState query={documents} loading="Loading the documents">
         {(rows) => {
           const found = rows.filter((row) =>
             `${row.document_id} ${row.title} ${row.issuer}`.toLowerCase().includes(search.trim().toLowerCase()),
@@ -90,7 +90,9 @@ function DocumentList({ rows, openId, onOpen }: { rows: DocumentRow[]; openId: n
               <span className="font-semibold">{row.document_id}</span>
               <Tag tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Tag>
             </span>
-            <span className="block">{row.title}</span>
+            <span lang={langOf(row.title)} className="block">
+              {row.title}
+            </span>
             <span className="text-sm text-muted-foreground">
               {row.issuer}, from {formatDay(row.effective)}
               {row.from_rule_change && ". Changed during this run"}
@@ -106,12 +108,14 @@ function DocumentView({ id }: { id: number }) {
   const document = useDocument(id);
   return (
     <div className="min-w-0">
-      <QueryState query={document}>
+      <QueryState query={document} loading="Opening the document">
         {(data) => (
           <Panel className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold">{data.title}</h2>
+                <h2 className="text-xl font-semibold">
+                  <span lang={langOf(data.title)}>{data.title}</span>
+                </h2>
                 <p className="text-muted-foreground">
                   {data.document_id} by {data.issuer}, issued {formatDay(data.issued)}, in force from {formatDay(data.effective)}
                   {data.replaced_by && `. Replaced by ${data.replaced_by}`}
@@ -167,7 +171,7 @@ function RuleItem({ rule }: { rule: Rule }) {
         {rule.evidence.length > 0 && `. Needs: ${rule.evidence.map((item) => plainWords(item).toLowerCase()).join(", ")}`}
       </p>
       {rule.conditions && <p className="text-muted-foreground">{rule.conditions}</p>}
-      <blockquote className="mt-1 max-w-[75ch] italic">“{rule.passage}”</blockquote>
+      <blockquote lang={langOf(rule.passage)} className="mt-1 max-w-[75ch] italic">“{rule.passage}”</blockquote>
     </li>
   );
 }

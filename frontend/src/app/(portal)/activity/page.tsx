@@ -13,7 +13,7 @@ export default function ActivityPage() {
   const activity = useActivity(run);
   return (
     <Page title="Activity" intro="The newest 200 steps of the service, across all banks." actions={<RunSelect value={run} onChange={setRun} />}>
-      <QueryState query={activity}>
+      <QueryState query={activity} loading="Loading the steps">
         {(rows) =>
           rows.length === 0 ? (
             <Empty title="Nothing has happened yet">Steps appear here as soon as a run starts.</Empty>

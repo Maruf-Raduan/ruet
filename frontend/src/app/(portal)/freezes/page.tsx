@@ -20,7 +20,7 @@ export default function FreezesPage() {
       intro="Every freeze in the cases you can see. The one that ends first is on top."
       actions={<RunSelect value={run} onChange={setRun} />}
     >
-      <QueryState query={freezes}>
+      <QueryState query={freezes} loading="Loading the freezes">
         {(rows) =>
           rows.length === 0 ? (
             <Empty title="No freezes">Money that a bank freezes for a case appears here.</Empty>

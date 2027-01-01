@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant not-lang-bn (&:not([lang="bn"]));
 
 @theme inline {
   --color-background: var(--background);
@@ -56,13 +57,13 @@
   --mist: #e7ecef;
   --paper: #fbfcfd;
   --ink: #14273a;
-  --moving: #9a6200;
+  --moving: #7a4d00;
   --moving-fill: #eeb033;
-  --frozen: #12608f;
+  --frozen: #0d5580;
   --frozen-fill: #4ba3d3;
   --lost: #9c3526;
   --lost-fill: #c0604f;
-  --safe: #2b6a52;
+  --safe: #1d5540;
 
   --background: var(--mist);
   --foreground: var(--ink);
@@ -98,13 +99,13 @@
   --mist: #122030;
   --paper: #1a2c3f;
   --ink: #e3ebf1;
-  --moving: #f0bb55;
+  --moving: #f7ca72;
   --moving-fill: #d99a26;
   --frozen: #86c9ee;
   --frozen-fill: #3f92c2;
   --lost: #ee9d8e;
   --lost-fill: #b9584a;
-  --safe: #86cbb0;
+  --safe: #9fdcc4;
 
   --popover: #22374d;
   --primary: #a9d3ec;
@@ -129,6 +130,19 @@
   body {
     @apply bg-background text-foreground text-[0.9375rem] leading-snug;
     font-variant-numeric: tabular-nums;
+  }
+  /* Bangla letters are smaller than Latin ones at the same size, and carry signs above and
+     below the line. */
+  [lang="bn"] {
+    font-size: 1.07em;
+    line-height: 1.7;
+  }
+  /* One clear ring for everything that the keyboard reaches. */
+  :is(a, summary, button, [tabindex]):focus-visible {
+    @apply rounded-sm outline-2 outline-offset-2 outline-ring;
+  }
+  aside :is(a, button):focus-visible {
+    @apply outline-sidebar-ring;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
