@@ -12,7 +12,7 @@ from app.city.client import CityClient
 from app.city.errors import CityError
 from app.db import Sessions
 from app.models import AccountNode, TransferEdge
-from app.trace.follow import Trail, follow_money
+from app.trace.follow import Holds, Trail, follow_money
 from app.trace.graph import CASH, Graph, Ledger, Transfer
 
 
@@ -40,14 +40,17 @@ class MoneyTracer:
         return transfer
 
     async def trace(
-        self, reported: list[Transfer], ends_trail: Callable[[str], bool] = lambda _: False
+        self,
+        reported: list[Transfer],
+        ends_trail: Callable[[str], bool] = lambda _: False,
+        holds: Holds | None = None,
     ) -> Trail:
         """Follow the money, loading whole rounds of accounts side by side as they turn up.
         `ends_trail` is asked about each account once it has been looked up."""
         graph = Graph()
         stop_at: frozenset[str] = frozenset()
         while True:
-            trail = follow_money(graph, reported, stop_at)
+            trail = follow_money(graph, reported, stop_at, holds)
             if not trail.missing:
                 return trail
             ledgers = await asyncio.gather(*[self.ledger(name) for name in sorted(trail.missing)])

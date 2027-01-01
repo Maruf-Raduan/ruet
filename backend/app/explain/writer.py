@@ -1,5 +1,6 @@
 """Writes the texts for the caller and the bank from facts that code gives."""
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 from typing import Any
@@ -48,8 +49,21 @@ class CaseFacts:
     other_names: set[str] = field(default_factory=set)
 
 
-async def write_texts(llm: LlmClient, facts: CaseFacts, link: Link) -> tuple[str, str, list[str]]:
+async def write_texts(
+    llm: LlmClient, facts: CaseFacts, link: Link, seconds: float = 60.0
+) -> tuple[str, str, list[str]]:
     """The message, the report, and what was wrong with the model's texts, if anything."""
+    try:
+        async with asyncio.timeout(seconds if seconds < 3600 else None):
+            return await _ask_for_texts(llm, facts, link)
+    except TimeoutError:
+        key = facts.outcome if facts.is_owner else "RECEIVED"
+        return caller_text(key, facts.language), _plain_report(facts), ["no time for a model"]
+
+
+async def _ask_for_texts(
+    llm: LlmClient, facts: CaseFacts, link: Link
+) -> tuple[str, str, list[str]]:
     fallback_key = facts.outcome if facts.is_owner else "RECEIVED"
     plain_report = _plain_report(facts)
     data = {

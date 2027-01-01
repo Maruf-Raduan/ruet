@@ -305,6 +305,24 @@ async def test_only_money_that_is_still_there_is_frozen(world: World) -> None:
     assert request.amount == 3_000
 
 
+async def test_near_the_end_a_result_that_is_due_is_awaited(world: World) -> None:
+    await world.report()
+    world.clock.at = START + timedelta(minutes=57, seconds=30)  # 2.5 city minutes left
+    async with world.sessions.begin() as session:
+        await session.execute(
+            update(Action)
+            .where(Action.type == "REQUEST_FREEZE")
+            .values(ready_at=START + timedelta(minutes=58))
+        )
+        case_id = await session.scalar(select(Case.id))
+    assert case_id
+    await advance(world.services, case_id)
+    assert not world.city.closed
+    world.clock.at = START + timedelta(minutes=59)
+    await advance(world.services, case_id)
+    assert world.city.closed["K-1"].outcome == "LOST"
+
+
 async def test_second_report_joins_or_closes_as_duplicate(world: World) -> None:
     await world.report()
     await world.report("MSG-2")

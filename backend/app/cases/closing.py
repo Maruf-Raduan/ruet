@@ -1,7 +1,7 @@
 """Explains and closes a case. Code decides the outcome, a model only words it."""
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from app.cases.work import CaseWork
@@ -12,6 +12,9 @@ from app.models import CaseStatus
 
 MARGIN_MINUTES = 3.0
 MARGIN_SECONDS = 30.0  # Real time that the texts and the request may need
+LAST_SECONDS = 12.0  # Close now, whatever is still running
+REQUEST_SECONDS = 4.0
+RESULT_TYPES = ("REQUEST_FREEZE", "CONFIRM_FREEZE", "RELEASE_FREEZE", "ESCALATE")
 
 
 @dataclass
@@ -42,12 +45,25 @@ NEXT_STEPS = {
 }
 
 
+def seconds_left(work: CaseWork, at: datetime | None = None) -> float:
+    """Real seconds from `at`, or from now, to the end of the run."""
+    if work.run.ends_at is None:
+        return float("inf")
+    city_minutes = (work.run.ends_at - (at or work.now)).total_seconds() / 60
+    return city_minutes * (work.run.seconds_per_minute or 9)
+
+
 def is_last_chance(work: CaseWork) -> bool:
-    """Time to close, with enough margin for the texts and the request."""
+    """Time to close, with enough margin for the texts and the request. A result that comes in
+    time is still worth waiting for: it can turn a temporary freeze into a lasting one."""
     if work.run.ends_at is None:
         return False
     margin = max(MARGIN_MINUTES, MARGIN_SECONDS / (work.run.seconds_per_minute or 9))
-    return work.now >= work.run.ends_at - timedelta(minutes=min(margin, 10))
+    if work.now < work.run.ends_at - timedelta(minutes=min(margin, 10)):
+        return False
+    due = [a for a in work.unfinished(*RESULT_TYPES) if a.ready_at]
+    comes_in_time = any(seconds_left(work, a.ready_at) >= LAST_SECONDS for a in due)
+    return not comes_in_time or seconds_left(work) < LAST_SECONDS
 
 
 async def close_case(work: CaseWork, result: CaseResult) -> None:
@@ -74,7 +90,9 @@ async def close_case(work: CaseWork, result: CaseResult) -> None:
         own_accounts=work.own_accounts if result.is_owner else set(),
         other_names=result.other_names - {first.customer["name"]},
     )  # fmt: skip
-    message, report, problems = await write_texts(work.services.llm, facts, work.link)
+    message, report, problems = await write_texts(
+        work.services.llm, facts, work.link, max(2.0, seconds_left(work) - REQUEST_SECONDS)
+    )
     statements = [s.evidence_id for s in work.statements if s.evidence_id]
     files = [f["id"] for holder in [*work.messages, *work.statements] for f in holder.files]
     evidence = list(dict.fromkeys(result.evidence + statements + files))

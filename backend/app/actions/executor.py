@@ -4,7 +4,7 @@ Every action is saved before it is sent, under a key made from our run, the case
 and its purpose. Asking for the same purpose again finds the saved action.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -26,6 +26,7 @@ from app.city.schemas import (
 from app.models import Action, ActionStatus, Case, Run, StepStatus
 from app.records.recorder import Scope, record_step
 
+FREEZE_TAKES = timedelta(minutes=6)
 RESULT_FIELDS = ("status", "freeze_id", "kind", "renewed", "reason")
 GOOD = (ActionStatus.RUNNING, ActionStatus.DONE)
 
@@ -172,7 +173,9 @@ class Executor:
             return True
         ours = next(r for r in listed if r.get("freeze_id") not in known_freezes)
         if ours["status"] == "PENDING":
-            await self.start(ListRequests(), f"check-{action.id}-{len(checks)}", now)
+            # The bank has it, so nothing is lost by waiting until the result is due.
+            if now - action.planned_at >= FREEZE_TAKES:
+                await self.start(ListRequests(), f"check-{action.id}-{len(checks)}", now)
             return False
         action.result = {k: ours[k] for k in RESULT_FIELDS if k in ours}
         action.ready_at = now
