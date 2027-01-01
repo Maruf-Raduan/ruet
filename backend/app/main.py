@@ -1,12 +1,10 @@
-"""Builds the app: event API, worker and, when built, the front end."""
+"""Builds the app: event API and worker."""
 
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.cases.clock import CityClock
@@ -18,6 +16,8 @@ from app.db import create_engine, create_sessions, create_tables
 from app.ingest.api import router as events_router
 from app.llm.client import create_llm
 from app.masking import configure_logging
+from app.portal.api import router as portal_router
+from app.portal.seed import seed_portal
 from app.worker.worker import Worker
 
 
@@ -32,6 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         city = CityClient(settings.city_url, settings.city_key.get_secret_value())
         app.state.settings = settings
         app.state.sessions = create_sessions(engine)
+        await seed_portal(app.state.sessions)
         llm = create_llm(settings, app.state.sessions)
         app.state.services = Services(app.state.sessions, city, llm, CityClock(city))
         app.state.worker = Worker(app.state.services, settings.city_url)
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Golden Hour", lifespan=lifespan)
     app.include_router(events_router)
+    app.include_router(portal_router)
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:
@@ -57,6 +59,4 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await session.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    if Path(settings.frontend_dist).is_dir():
-        app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
     return app

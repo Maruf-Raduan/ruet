@@ -32,10 +32,10 @@ Known limits: the extracted bank rules depend on LLM reading quality, so we revi
 
 ## 3. Architecture
 
-One deployable app plus one database, in a monorepo:
+Two small web services, one database and Caddy in front, in a monorepo:
 
 - `backend/`: Python, FastAPI, Postgres, asyncio worker
-- `frontend/`: React + Vite, built and served by the backend
+- `frontend/`: Next.js, Tailwind CSS and shadcn/ui. Pages only: no business logic, database access or auth decisions
 - `docs/`: this brief, ARCHITECTURE.md, diagrams
 
 Flow:

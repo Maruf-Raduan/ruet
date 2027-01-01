@@ -18,6 +18,9 @@ flowchart LR
     Advance --> Writer[explain: texts, privacy check]
     Handlers --> Recorder[records/recorder] --> DB
     Client -- missed events --> Worker
+    Browser[Browser] --> Caddy
+    Caddy -- pages --> Web[Next.js]
+    Caddy -- /api --> Portal[portal API] --> DB
 ```
 
 ## Modules in `backend/app`
@@ -50,10 +53,18 @@ flowchart LR
 | `actions/gate.py` | The rule in force plus our evidence: ready requests, or what is missing |
 | `actions/executor.py` | Start each action once, also after a crash or a lost answer |
 | `records/recorder.py` | The one way to write a step |
+| `portal/auth.py` | Sign up, sign in, sessions, and the checks every data route depends on |
+| `portal/access.py` | Who may see what: one allow list for the other bank's side |
+| `portal/case_file.py` | Turns stored rows into parts that each name the bank they belong to |
+| `portal/cases.py` | Case list, case page, money map and freezes, cut by `access.py` |
+| `portal/corrections.py` | Officer corrections, and how similar ones are found again |
+| `portal/` other files | One file per page: admin, runs, documents, notices |
 | `masking.py` | Hide phone numbers and secrets in logs and steps |
 | `models.py` | Tables |
 
 ## Decisions
+
+**Two services behind one address.** Caddy sends `/api/*`, `/events` and `/health` to FastAPI and the rest to Next.js. In development a Next.js rewrite does the same. The browser sees one origin, so the httpOnly session cookie works without CORS. Next.js only draws pages: every rule and every access check is in FastAPI, and Next.js has no API routes or server actions.
 
 **The inbox table is the queue.** An event is saved before we answer 200, and stays `PENDING` until its work is done. A crash can't lose it. The price is that a handler can run twice, so handlers must be repeatable.
 
@@ -89,7 +100,9 @@ flowchart LR
 
 **The API wins over a document.** On the Test Runner a NEON temporary freeze ended after 20 minutes, while NB-C14 promises 30. So we renew early and record the difference.
 
-**Secrets.** A bank token is deleted from our records as soon as the bank is connected.
+**Access is decided in one place.** Every data route depends on a check that reads the session, the user and the bank's status fresh from the database, so a suspension works at once. `portal/access.py` holds an allow list of the fields a bank sees of another bank's side. A new field is hidden until someone adds it. Some texts mix the sides, such as the reason for a freeze at one bank that quotes another bank's customer. Such a decision lists every bank it rests on, and the others get it without the free text. A bank can be registered once: a second sign-up for it is refused, because its approval would let a stranger in.
+
+**Secrets.** Passwords are stored as scrypt hashes, and sessions as hashes of a random cookie. A bank token is deleted from our records as soon as the bank is connected.
 
 ## Deployment
 
@@ -99,6 +112,7 @@ flowchart LR
 - `web` starts with the first deployed version that has `frontend/Dockerfile`. Until then other paths answer 502 with a short text.
 - The Test Runner is in the profile `test`. Its port is bound to the server's own loopback address, so it needs an SSH tunnel.
 - Secrets are only in `~/golden-hour/.env` on the server. The deploy command sends committed files only.
+- Before each restart the deploy builds an empty database with the new code and compares its tables with the real ones. If they differ, it recreates the real one and restores the prepared documents from a dump. After `--final`, or when the city is not our own Test Runner, it stops instead.
 - The disk is small, so each container keeps at most 30 MB of logs, and every deploy removes unused images and build cache, never volumes.
 
 ## Limits

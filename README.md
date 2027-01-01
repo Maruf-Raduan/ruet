@@ -9,7 +9,7 @@ One service for five banks. It reads customer messages, traces stolen money and 
 1. Start the Test Runner: `docker run --rm -p 127.0.0.1:12027:12027 --add-host=host.docker.internal:host-gateway naim145/byte-city-test-runner`
 2. Register on http://localhost:12027 with the event URL `http://host.docker.internal:9000/events`.
 3. Copy `.env.example` to `.env` and set `CITY_KEY` to the key you get.
-4. Run `docker compose up -d --build`, then press "Check connection".
+4. Run `docker compose up -d --build`, then press "Check connection". The portal is on http://localhost:8080 (change it with `WEB_PORT`).
 5. Read the bank documents once: `docker compose exec app python -m scripts.prepare_rules`. This takes about a minute and $1, and prints every difference from our reading by hand.
 6. Start a problem: `docker compose exec app python -m scripts.start_run test-1 --speed 9`. Several names play two at a time.
 7. See what was decided and why: `docker compose exec app python -m scripts.show_run R-1 --steps`
@@ -24,7 +24,13 @@ The service runs on one Linux server: https://52-77-23-152.sslip.io. Deploy the 
 
     bash deploy/deploy.sh
 
-It sends the committed files, builds, restarts, waits for `/health` and clears unused images. Data volumes stay. Add a branch or commit to deploy that instead. `SSH_KEY` is the path of your key file, if it isn't `/e/ruet_hackathon.pem`.
+It sends the committed files, builds, restarts, waits for `/health` and clears unused images. Add a branch or commit to deploy that instead. `SSH_KEY` is the path of your key file, if it isn't `/e/ruet_hackathon.pem`.
+
+The app doesn't add columns to existing tables. If a new version changed the tables, the deploy saves a backup in `~/golden-hour/backups`, recreates the database and loads the documents and rules from a dump, without LLM calls. Runs and portal changes start empty then. Make the last deploy with:
+
+    bash deploy/deploy.sh --final
+
+From then on no deploy can recreate the database: it stops and leaves the old version running. The same holds while `CITY_URL` is not the server's own Test Runner.
 
 On the server, `dc` is Docker Compose with the right settings:
 
@@ -56,10 +62,19 @@ Start a problem on the server:
 
 This lints and runs every test file side by side, each with its own test database. To check both LLM providers with real calls: `docker compose exec app python -m scripts.check_llm`
 
+## Work on the front end
+
+    cd frontend
+    npm ci
+    npm run dev
+
+Open http://localhost:3000. `/api` goes to the backend on port 9000; set `BACKEND_URL` for another address.
+
 ## Layout
 
 - `backend/`: Python, FastAPI, Postgres, asyncio worker
-- `frontend/`: React and Vite, served by the backend
+- `frontend/`: Next.js pages, which call the backend's `/api`
+- `Caddyfile`: sends each path to the backend or the front end
 - `deploy/`: the server's Compose file, Caddy settings and deploy command
 - `docs/`: [brief](docs/BRIEF.md), [city notes](docs/CITY_NOTES.md), [architecture](docs/ARCHITECTURE.md)
 
@@ -68,5 +83,5 @@ This lints and runs every test file side by side, each with its own test databas
 - AI tools: Claude Code with Claude Opus 5.6 wrote code, tests and docs, with the Superpowers plugin's skills
 - Models used by the service: Claude Haiku 5.5 and Claude Sonnet 5.6, with GPT-6 Luna and GPT-6.2 Sol as fallback
 - Backend: FastAPI, Uvicorn, SQLAlchemy, asyncpg, HTTPX, Pydantic, Anthropic SDK, OpenAI SDK, pypdf, pytest, pytest-asyncio, Ruff, uv
-- Frontend: React, Vite, TypeScript
+- Frontend: Next.js, React, TypeScript, Tailwind CSS, shadcn/ui with Base UI, TanStack Query, React Flow, Lucide icons, Anek Bangla typeface
 - Infrastructure: Docker, PostgreSQL, Caddy, sslip.io

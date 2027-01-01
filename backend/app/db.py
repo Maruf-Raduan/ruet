@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.models import Base
+from app.portal import models as portal_models  # noqa: F401  Adds the portal tables to Base
 
 Sessions = async_sessionmaker[AsyncSession]
 
