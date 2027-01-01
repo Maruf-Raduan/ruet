@@ -117,8 +117,15 @@ function CaseList({ rows }: { rows: CaseRow[] }) {
               </div>
               {row.money.stolen > 0 && (
                 <div className="self-center">
-                  <p className="mb-1 text-right text-lg leading-none font-semibold">{formatTaka(row.money.stolen)}</p>
-                  <MoneyBar money={row.money} isOpen={row.status === "OPEN"} />
+                  <p
+                    className={cn(
+                      "mb-1 text-right text-lg leading-none font-semibold",
+                      !row.judged_stolen && "text-muted-foreground",
+                    )}
+                  >
+                    {formatTaka(row.money.stolen)}
+                  </p>
+                  <MoneyBar money={row.money} isOpen={row.status === "OPEN"} judgedStolen={row.judged_stolen} />
                 </div>
               )}
             </Link>

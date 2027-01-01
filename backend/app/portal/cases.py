@@ -48,6 +48,7 @@ class CaseRow(BaseModel):
     closed_at: datetime | None
     city_now: datetime
     money: dict[str, int]
+    judged_stolen: bool
     flags: list[Flag]
     next_freeze_end: datetime | None
     what_happened: list[str]
@@ -79,6 +80,7 @@ class MoneyMap(BaseModel):
     freezes: list[Item]
     cash_out: int
     lost_sight: int
+    judged_stolen: bool
     assumption: str | None
 
 
@@ -145,7 +147,9 @@ async def show_money_map(case_id: int, viewer: DataViewer, sessions: Db) -> Mone
         freezes=parts["freezes"],
         cash_out=file.trail.get("cash_out", 0),
         lost_sight=file.trail.get("lost_sight", 0),
-        assumption=file.trail.get("assumption"),
+        judged_stolen=file.judged_stolen,
+        # It explains how we follow stolen money.
+        assumption=file.trail.get("assumption") if file.judged_stolen else None,
     )
 
 
@@ -243,6 +247,7 @@ def _row(viewer: Viewer, file: CaseFile, parts: dict[str, list[Item]]) -> dict[s
         "city_run_id": file.run.city_run_id, "kind": case.kind, "status": case.status,
         "outcome": case.outcome, "bank": case.bank, "opened_at": case.opened_at,
         "closed_at": case.closed_at, "city_now": file.now, "money": money,
+        "judged_stolen": file.judged_stolen,
         "flags": _flags(file, parts, money), "next_freeze_end": min(ends, default=None),
         "what_happened": _what_happened(viewer, file, money),
     }  # fmt: skip
@@ -302,6 +307,8 @@ def _what_happened(viewer: Viewer, file: CaseFile, money: dict[str, int]) -> lis
         )
         return [_sentence(told) or first, second]
     first = f"A customer of {case.bank} reported {money['stolen']:,} Tk stolen."
+    if not file.judged_stolen:
+        return [_sentence(told) or first, "We did not judge the money stolen. Nothing is frozen."]
     count = len(file.trail_accounts)
     banks = sorted({account["bank"] for account in file.trail_accounts.values()})
     where = f"{count} account{'' if count == 1 else 's'} at {_listed(banks)}" if count else "cash"

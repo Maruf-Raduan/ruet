@@ -99,3 +99,7 @@ Each row was fixed in the general logic, not for the case.
 | A wrong key counted as a refusal, so the other provider was never asked | Hardening | Key and billing errors count as "unavailable" |
 | A model that hangs kept a case open past the end of the run | Hardening | Models get only the time that is left |
 | A stranger's payment note could stop the release of honest money | Hardening | When a release is judged, only notes by the sender of the frozen money are shown |
+| A question on 31 December got the hours of a past holiday (test-7) | Hardening | Both prompts get the city's date, time and weekday, and from when each document applies. Order: active notice, document for that date, normal rules, "we don't know" |
+| A rejected report looked like a theft in the portal and the report (test-7) | Hardening | `judged_stolen` is false for REJECTED. The portal shows "Reported, not judged stolen" in neutral colours, and the report says "the reported payment" |
+| Bank reports held open steps and internal ratings (test-7) | Hardening | `explain/report.py` passes on finished facts in plain words. Code checks the written report and uses the plain facts if it fails twice |
+| Replies promised that the bank will call (test-7) | Hardening | The templates give a step the customer can take. The reply check refuses such promises in all three ways of writing |

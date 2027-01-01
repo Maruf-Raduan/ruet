@@ -1,4 +1,5 @@
-"""Checks a text before it goes to a caller: nothing about anybody else, no invented numbers."""
+"""Checks a text before it goes to a caller: nothing about anybody else, no invented numbers,
+and no promise that somebody will get in touch."""
 
 import re
 import unicodedata
@@ -7,6 +8,20 @@ _ACCOUNT = re.compile(r"\b[A-Z]{2}-\d{3,}\b")
 _PHONE = re.compile(r"01[\dX]{3}-?\d{6}")
 _NUMBER = re.compile(r"\d[\d,]*")
 SMALL_NUMBER = 100  # Counts, minutes and clock times are not worth checking
+
+# "We will contact you" in three ways of writing. The polite "apni jogajog korben" is fine: it
+# tells the customer what to do.
+_PROMISE = re.compile(
+    r"\b(?:we|bank|branch|team|officer|someone|somebody)(?:'ll| will| shall| is going to)"
+    r" (?:\w+ )?(?:contact|call|phone|reach|inform|notify|update|message|write to|get back|let you"
+    r"|be in touch|get in touch)\b"
+    r"|\byou(?:'ll| will) (?:be (?:contacted|called|informed|notified)|hear from)\b"
+    r"|\b(?:jogajog|call|phone|inform) kor(?:be|bo)\b"
+    r"|\b(?:janabo|janano hobe|janiye (?:debo|dibo))\b"
+    r"|(?:যোগাযোগ|কল|ফোন|অবহিত) কর(?:বে|বো|ব|া হবে)(?![\u0980-\u09ff])"
+    r"|জানাব(?:ো|ে)?(?![\u0980-\u09ff])|জানানো হবে|জানিয়ে দে(?:ব|বো|বে)(?![\u0980-\u09ff])",
+    re.IGNORECASE,
+)
 
 
 def plain_digits(text: str) -> str:
@@ -38,6 +53,8 @@ def problems_in(
     unknown = {n for n in numbers_in(without_ids) if n >= SMALL_NUMBER} - allowed_numbers
     if unknown:
         problems.append("contains a number that isn't in the facts")
+    if _PROMISE.search(plain.replace("\u2019", "'")):
+        problems.append("promises that somebody will get in touch, which we don't know")
     return problems
 
 

@@ -83,6 +83,11 @@ class CaseFile:
         return self.case.status == CaseStatus.OPEN
 
     @property
+    def judged_stolen(self) -> bool:
+        """False once we decided that the report shows no theft."""
+        return self.case.outcome != "REJECTED"
+
+    @property
     def caller_banks(self) -> set[str]:
         return {self.case.bank, *(message.bank for message in self.messages)}
 
@@ -99,7 +104,8 @@ class CaseFile:
         return None
 
     def money(self) -> dict[str, int]:
-        """Where the stolen money is now. The parts add up to `stolen`."""
+        """Where the reported money is now. The parts add up to `stolen`, which is only a claim
+        if `judged_stolen` is false."""
         stolen = self.trail.get("stolen", 0)
         active = [freeze for freeze in self.freezes if freeze.status == "ACTIVE"]
         temporary = sum(freeze.amount for freeze in active if freeze.kind == "TEMPORARY")

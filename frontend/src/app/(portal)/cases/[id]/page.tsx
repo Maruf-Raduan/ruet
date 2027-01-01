@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CaseState, FlagTags, outcomeOf } from "@/components/case/labels";
-import { MoneyBar } from "@/components/case/money-bar";
+import { MoneyBar, NOT_STOLEN } from "@/components/case/money-bar";
 import { MoneyMap } from "@/components/case/money-map";
 import { Timeline } from "@/components/case/timeline";
 import { Panel } from "@/components/page";
@@ -95,8 +95,12 @@ function Top({ data }: { data: CaseDetail }) {
       <div className="mt-4 grid items-start gap-x-10 gap-y-4 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         {data.money.stolen > 0 && (
           <>
-            <Figure label="Stolen" value={formatTaka(data.money.stolen)} />
-            <MoneyBar money={data.money} isOpen={data.status === "OPEN"} large />
+            <Figure label={data.judged_stolen ? "Stolen" : NOT_STOLEN} value={formatTaka(data.money.stolen)} />
+            {data.judged_stolen ? (
+              <MoneyBar money={data.money} isOpen={data.status === "OPEN"} judgedStolen large />
+            ) : (
+              <span />
+            )}
           </>
         )}
         <Figure label="LLM cost" value={formatUsd(data.llm_cost_usd)} />
@@ -123,6 +127,11 @@ function Side({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+function linkOf({ kind, outcome }: LinkedCase) {
+  if (kind === "RELEASE") return "asks to lift the freeze on";
+  return outcome === "REJECTED" ? "reported a payment to" : "follows stolen money to";
+}
+
 function LinkedCases({ linked }: { linked: LinkedCase[] }) {
   return (
     <Side title="Linked cases">
@@ -133,7 +142,7 @@ function LinkedCases({ linked }: { linked: LinkedCase[] }) {
             <Link href={`/cases/${one.id}`} className="font-semibold underline underline-offset-4">
               {one.city_case_id}
             </Link>{" "}
-            {one.kind === "RELEASE" ? "asks to lift the freeze on" : "follows stolen money to"} {one.account_id}
+            {linkOf(one)} {one.account_id}
             <span className="text-muted-foreground"> ({one.outcome ? outcomeOf(one.outcome).label.toLowerCase() : "open"})</span>
           </li>
         ))}

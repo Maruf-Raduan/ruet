@@ -303,7 +303,7 @@ async def _record(work: CaseWork, judgement: Judgement) -> None:
         evidence=judged.trail.evidence,
         doubts=(view["doubts"] if view else [])
         + ([] if _caller_was_read(work) else [NOTHING_READ])
-        + ([f"About {remains} Tk of stolen money is an estimate"] if remains else []),
+        + ([f"About {remains} Tk of the traced money is an estimate"] if remains else []),
         alternatives=alternatives,
     )  # fmt: skip
 
@@ -351,7 +351,7 @@ async def _save_trail(work: CaseWork, trail: Trail) -> None:
     places = ", ".join(f"{name} {a['remains']} Tk" for name, a in accounts.items() if a["remains"])
     await work.step(
         "trace", "MONEY_TRACED",
-        f"{trail.stolen} Tk stolen, {trail.cash_out} Tk taken out as cash. "
+        f"{trail.stolen} Tk reported, {trail.cash_out} Tk taken out as cash. "
         f"Still there: {places or 'nothing'}", accounts=accounts,
     )  # fmt: skip
 
@@ -387,8 +387,8 @@ def _result(work: CaseWork, tracer: MoneyTracer, picture: TheftPicture) -> CaseR
         doubts=doubts, other_names=names, is_owner=picture.claim.is_owner,
         accounts=[
             {"account": j.judged.account_id, "bank": j.judged.trail.bank,
-             "judgement": j.judged.band, "stolen_money_arrived": j.judged.trail.arrived,
-             "probably_remains": j.judged.trail.remains,
+             "band": j.judged.band, "arrived": j.judged.trail.arrived,
+             "remains": j.judged.trail.remains,
              "why": [s.reason for s in j.signals]}
             for j in picture.judgements
         ],

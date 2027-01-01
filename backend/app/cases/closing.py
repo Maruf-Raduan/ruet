@@ -7,6 +7,7 @@ from typing import Any
 from app.cases.work import CaseWork
 from app.city.errors import CityError
 from app.city.schemas import CloseCase, Outcome
+from app.explain import report
 from app.explain.writer import CaseFacts, write_texts
 from app.models import CaseStatus
 
@@ -34,7 +35,8 @@ class CaseResult:
 
 
 NEXT_STEPS = {
-    "RECOVERED": "Your bank will contact you about the frozen money. Keep your receipts.",
+    "RECOVERED": "Make a police report (GD), take it to your branch with your receipts, and ask "
+    "there how you can get the frozen money back.",
     "PARTIAL": "Make a police report (GD) and give your bank a copy. Never share a PIN or code.",
     "LOST": "Make a police report (GD) and give your bank a copy. Never share a PIN or code.",
     "REJECTED": "If it is about goods or a service, talk to the seller. If you have new "
@@ -75,29 +77,16 @@ def is_last_chance(work: CaseWork) -> bool:
 
 async def close_case(work: CaseWork, result: CaseResult) -> None:
     first = work.messages[0]
-    actions = [
-        {"action": a.type, "about": a.account_id or a.request.get("freeze_id")
-         or a.request.get("info"), "basis": a.request.get("basis"),
-         "result": (a.result or {}).get("status"), "reason": (a.result or {}).get("reason")}
-        for a in work.actions
-        if a.type != "WATCH_ACCOUNT"
-    ]  # fmt: skip
     facts = CaseFacts(
         outcome=result.outcome,
         language=first.understanding["language"],
         is_owner=result.is_owner,
         for_caller=_for_caller(result),
-        for_bank={
-            "outcome": result.outcome, "why": result.reason,
-            "reported": first.understanding["summary"], "stolen_taka": result.stolen,
-            "frozen_for_good_taka": result.frozen, "frozen_temporarily_taka": result.temporary,
-            "taken_out_as_cash_taka": result.cash_out, "accounts": result.accounts,
-            "actions": actions, "documents": result.documents, "doubts": result.doubts[:5],
-        },
+        for_bank=_for_bank(work, result),
         own_accounts=work.own_accounts if result.is_owner else set(),
         other_names=result.other_names - {first.customer["name"]},
     )  # fmt: skip
-    message, report, problems = await write_texts(
+    message, bank_report, problems = await write_texts(
         work.services.llm,
         facts,
         work.link,
@@ -107,7 +96,7 @@ async def close_case(work: CaseWork, result: CaseResult) -> None:
     files = [f["id"] for holder in [*work.messages, *work.statements] for f in holder.files]
     evidence = list(dict.fromkeys(result.evidence + statements + files))
     closing = CloseCase(
-        outcome=result.outcome, message_to_caller=message, report_to_bank=report,
+        outcome=result.outcome, message_to_caller=message, report_to_bank=bank_report,
         evidence=evidence,
     )  # fmt: skip
     try:
@@ -120,13 +109,29 @@ async def close_case(work: CaseWork, result: CaseResult) -> None:
             raise error
     await work.save_case(
         status=CaseStatus.CLOSED, outcome=result.outcome, closed_at=work.now,
-        message_to_caller=message, report_to_bank=report, next_check_at=None,
+        message_to_caller=message, report_to_bank=bank_report, next_check_at=None,
     )  # fmt: skip
     await work.decide(
         "CASE", result.outcome, result.reason, documents=result.documents, evidence=evidence,
         doubts=result.doubts
-        + [f"The model's message was not used: {problem}" for problem in problems],
+        + [f"A text of the model was not used: {problem}" for problem in problems],
     )  # fmt: skip
+
+
+def _for_bank(work: CaseWork, result: CaseResult) -> dict[str, Any]:
+    facts = {
+        "reported": work.messages[0].understanding["summary"],
+        "found": report.account_findings(result.accounts, result.outcome),
+        "done": report.finished_actions(work.actions),
+        "decided": report.OUTCOMES[result.outcome],
+        "because": result.reason,
+        **report.amounts(result.outcome, reported=result.stolen, frozen=result.frozen,
+                         temporary=result.temporary, cash_out=result.cash_out),
+        "documents": result.documents,
+        "doubts": report.real_doubts([*report.unanswered(work.actions), *result.doubts]),
+    }  # fmt: skip
+    # A writer would turn an empty list into a remark of its own.
+    return {name: value for name, value in facts.items() if value}
 
 
 def _for_caller(result: CaseResult) -> dict[str, Any]:

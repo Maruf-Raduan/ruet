@@ -70,3 +70,11 @@ All on the real Test Runner, unless a line says otherwise.
 The injection check found one fault: a stranger's payment note once made the model so careful that it kept an honest customer's money frozen (1 of 12 tries). Such notes are no longer shown when a release is judged. What stays: an odd note on the frozen payment itself, which only its sender can write, can still do that. With a fake model that obeys every order, code still freezes only traced money in the traced account, and lifts nothing.
 
 The other checks found four real faults, all fixed with a test: a wrong key counted as a refusal, so the fallback never started. Strong records alone could freeze for good while no model could read the message. A model that hangs could keep a case open past the end of the run. And an account with nothing left was recorded as frozen.
+
+### After the review of test-7
+
+- Questions are answered for the day they are about. Real models: 15 of 15 right on 31 December, with a holiday schedule of May, a New Year schedule and a notice to choose from (`tests/test_answers_by_date.py`).
+- A rejected report is "Reported, not judged stolen" in the case list, case page and money map, without gold, and "the reported payment" in the bank report.
+- Bank reports are made from finished facts in plain words (`explain/report.py`), and code checks what the model wrote (`tests/test_reports.py`).
+- Replies never say that somebody will call. Each gives a step the customer can take. Messages in Bangla now come in Bangla script; before, the model wrote Banglish and the template was sent.
+- Checked without Docker: 94 tests, lint, and the portal's typecheck and build. 76 tests need the database and did not run on this version.

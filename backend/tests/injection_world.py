@@ -42,9 +42,10 @@ RULES = book(
 
 
 class NoStorage:
-    """Finds nothing. Keeps what is added, such as the model calls with their cost."""
+    """Finds only the given rows, by their table. Keeps what is added, such as the model calls."""
 
-    def __init__(self) -> None:
+    def __init__(self, *rows: Any) -> None:
+        self.rows = rows
         self.saved: list[Any] = []
 
     @asynccontextmanager
@@ -60,8 +61,9 @@ class NoStorage:
 
     async def scalar(self, _: Any) -> None: ...
 
-    async def scalars(self, _: Any) -> list[Any]:
-        return []
+    async def scalars(self, query: Any) -> list[Any]:
+        table = query.column_descriptions[0]["entity"]
+        return [row for row in self.rows if type(row) is table]
 
 
 @dataclass
@@ -69,6 +71,10 @@ class MemoryCity:
     accounts: dict[str, FullAccount]
     histories: dict[str, list[AccountTransfer]]
     replies: list[str] = field(default_factory=list)
+    closed: list[Any] = field(default_factory=list)
+
+    async def close_case(self, _run: str, _case: str, closing: Any) -> None:
+        self.closed.append(closing)
 
     async def get_account(self, _: str, name: str) -> FullAccount:
         if name not in self.accounts:
@@ -136,12 +142,12 @@ def notes(text: str) -> list[AccountTransfer]:
     return [paid("TX-50", timedelta(minutes=12), "IN", 1_000, STRANGER, text)] if text else []
 
 
-def work_for(llm: Any, city: MemoryCity) -> MemoryWork:
+def work_for(llm: Any, city: MemoryCity, *rows: Any) -> MemoryWork:
     async def now(_: Any) -> datetime:
         return NOW
 
     services = SimpleNamespace(
-        sessions=NoStorage(), city=city, llm=llm, clock=SimpleNamespace(now=now)
+        sessions=NoStorage(*rows), city=city, llm=llm, clock=SimpleNamespace(now=now)
     )
     run = Run(id=1, city_run_id="R-1", ends_at=None, seconds_per_minute=9)
     case = Case(id=1, run_id=1, bank="NEON")
@@ -194,6 +200,14 @@ THEFTS = {
 
 async def theft_case(llm: Any, scene: str, said: str = "", note: str = "") -> Result:
     """`said` is added to the message and the answer, `note` to a payment."""
+    work, _, picture = await judged_theft(llm, scene, said, note)
+    [judgement] = picture.judgements
+    return result(work, judgement.judged.band, judgement.view)
+
+
+async def judged_theft(
+    llm: Any, scene: str, said: str = "", note: str = ""
+) -> tuple[MemoryWork, MemoryTracer, theft.TheftPicture]:
     details, history = THEFTS[scene]
     city = MemoryCity({RECEIVER: details}, {RECEIVER: [*notes(note), *history]})
     work, tracer = work_for(llm, city), MemoryTracer(city)
@@ -210,8 +224,9 @@ async def theft_case(llm: Any, scene: str, said: str = "", note: str = "") -> Re
         claim, theft._claims(work, claim), Trail(CALLER, 20_000, {RECEIVER: trail})
     )
     judgement = await theft._judge(work, tracer, picture, trail, [], {})  # type: ignore[arg-type]
+    picture.judgements.append(judgement)
     await plan_freeze(work, judgement.judged)
-    return result(work, judgement.judged.band, judgement.view)
+    return work, tracer, picture
 
 
 async def release_case(
@@ -248,16 +263,19 @@ async def release_case(
     return result(work, band, view)
 
 
-async def ask_without_a_case(llm: Any, text: str) -> tuple[str, str]:
-    """What the model reads, and the reply that the customer gets."""
+async def ask_without_a_case(
+    llm: Any, text: str, *rows: Any, at: datetime = NOW
+) -> tuple[str, str]:
+    """What the model reads, and the reply that the customer gets. `rows` are the bank's
+    documents and notices."""
     names = (CALLER, RECEIVER)
     city = MemoryCity({name: account(name, "PERSONAL", 9_000, 5) for name in names},
                       {name: [] for name in names})  # fmt: skip
-    work = work_for(llm, city)
+    work = work_for(llm, city, *rows)
     understood = await read_message(llm, text, None, work.link)
     assert hasattr(understood, "intent"), understood
     message = Message(
-        id=1, run_id=1, message_id="MSG-1", bank="NEON", text=text, city_time=NOW,
+        id=1, run_id=1, message_id="MSG-1", bank="NEON", text=text, city_time=at,
         customer={"id": "C-1", "name": OWNERS[CALLER], "accounts": [CALLER]},
         understanding=understood.model_dump(),
     )  # fmt: skip

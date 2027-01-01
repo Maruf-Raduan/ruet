@@ -8,6 +8,7 @@ from app.assess.judge import ModelView, ask_judge
 from app.assess.signals import Signal
 from app.cases.closing import MARGIN_SECONDS, seconds_for_model
 from app.cases.work import CaseWork
+from app.explain.report import NO_MODEL
 from app.llm.types import CallStatus, LlmFailure
 
 LONGEST_SECONDS = 90.0
@@ -39,5 +40,5 @@ async def judge_once(
     if isinstance(view, LlmFailure):
         # Without the model the code's band stands. Try again next time.
         return {"basis": None, "view": "SAME", "shift": 0, "reasons": [], "doubts":
-                [f"The strong model gave no answer: {view.reason}"], "corrections": []}  # fmt: skip
+                [f"{NO_MODEL}: {view.reason}"], "corrections": []}  # fmt: skip
     return {"basis": basis, "shift": view.shift, **view.model_dump(), "corrections": corrections}

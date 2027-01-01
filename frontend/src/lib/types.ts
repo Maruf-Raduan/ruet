@@ -120,7 +120,7 @@ export type Notice = {
 
 export type Flag = "ENDING_SOON" | "MOVING" | "FAILED" | "UNSURE";
 
-/** In Taka. The parts add up to `stolen`. */
+/** In Taka. The parts add up to `stolen`, which is only a claim if `judged_stolen` is false. */
 export type Money = {
   stolen: number;
   frozen: number;
@@ -143,6 +143,8 @@ export type CaseRow = {
   closed_at: string | null;
   city_now: string;
   money: Money;
+  /** False once the report was rejected. */
+  judged_stolen: boolean;
   flags: Flag[];
   next_freeze_end: string | null;
   what_happened: string[];
@@ -275,6 +277,7 @@ export type MoneyMapData = {
   freezes: Freeze[];
   cash_out: number;
   lost_sight: number;
+  judged_stolen: boolean;
   assumption: string | null;
 };
 

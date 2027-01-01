@@ -22,9 +22,10 @@ import { formatTaka, formatTimeNear } from "@/lib/format";
 import { useMoneyMap } from "@/lib/queries";
 import type { CaseRow, MoneyMapData } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { NOT_STOLEN } from "./money-bar";
 import { layOut, NODE, type Flow, type Lane, type Placed } from "./map-layout";
 
-type MoneyNode = Node<{ node: Placed }, "money">;
+type MoneyNode = Node<{ node: Placed; judgedStolen: boolean }, "money">;
 type LaneNode = Node<{ lane: Lane }, "lane">;
 
 type FlowEdge = Edge<{ amount: string; time: string }, "flow">;
@@ -46,6 +47,7 @@ export function MoneyMap({ caseId, kind, openedAt }: { caseId: string; kind: Cas
           <Empty title="No payment traced yet">{NO_PAYMENT[kind]}</Empty>
         ) : (
           <>
+            {!data.judged_stolen && <p className="mb-2 text-muted-foreground">{NOT_STOLEN}</p>}
             <Drawing data={data} openedAt={openedAt} />
             <TransferList data={data} openedAt={openedAt} />
           </>
@@ -102,21 +104,21 @@ function draw(data: MoneyMapData, openedAt: string) {
     id: node.id,
     type: "money",
     position: { x: node.x, y: node.y },
-    data: { node },
+    data: { node, judgedStolen: data.judged_stolen },
     width: NODE.width,
     height: NODE.height,
   }));
   const bottom = Math.max(...lanes.map((lane) => lane.y + lane.height));
   return {
     nodes: [...bands, ...boxes],
-    edges: flows.map((flow) => arrow(flow, most, openedAt)),
+    edges: flows.map((flow) => arrow(flow, most, openedAt, data.judged_stolen)),
     height: Math.min(560, Math.max(190, bottom + 24)),
   };
 }
 
-/** The more money, the thicker the arrow. */
-function arrow(flow: Flow, most: number, openedAt: string): FlowEdge {
-  const color = flow.toCash ? "var(--lost-fill)" : "var(--moving-fill)";
+/** The more money, the thicker the arrow. Only stolen money has a colour. */
+function arrow(flow: Flow, most: number, openedAt: string, judgedStolen: boolean): FlowEdge {
+  const color = !judgedStolen ? "var(--input)" : flow.toCash ? "var(--lost-fill)" : "var(--moving-fill)";
   const count = flow.times.length;
   const time = formatTimeNear(flow.times[0], openedAt);
   return {
@@ -157,7 +159,7 @@ function LaneBand({ data: { lane } }: NodeProps<LaneNode>) {
   );
 }
 
-function MoneyBox({ data: { node } }: NodeProps<MoneyNode>) {
+function MoneyBox({ data: { node, judgedStolen } }: NodeProps<MoneyNode>) {
   return (
     <>
       <Handle type="target" position={Position.Left} className="invisible" />
@@ -166,22 +168,22 @@ function MoneyBox({ data: { node } }: NodeProps<MoneyNode>) {
           "flex h-full w-full flex-col overflow-hidden rounded-md border bg-popover px-[12px] pt-[8px] text-[15px] leading-[19px]",
           node.kind === "account" && node.account.own && "border-2 border-primary",
           node.kind === "hidden" && "border-dashed border-input bg-transparent",
-          node.kind === "cash" && "border-lost-fill bg-lost-fill/15",
+          node.kind === "cash" && judgedStolen && "border-lost-fill bg-lost-fill/15",
         )}
       >
-        <BoxText node={node} />
+        <BoxText node={node} judgedStolen={judgedStolen} />
       </div>
       <Handle type="source" position={Position.Right} className="invisible" />
     </>
   );
 }
 
-function BoxText({ node }: { node: Placed }) {
+function BoxText({ node, judgedStolen }: { node: Placed; judgedStolen: boolean }) {
   if (node.kind === "cash") {
     return (
       <>
-        <p className="font-semibold text-lost">Taken out as cash</p>
-        <p>{formatTaka(node.amount)} of the stolen money</p>
+        <p className={cn("font-semibold", judgedStolen && "text-lost")}>Taken out as cash</p>
+        <p>{formatTaka(node.amount)} of the {judgedStolen ? "stolen" : "reported"} money</p>
       </>
     );
   }
@@ -203,16 +205,23 @@ function BoxText({ node }: { node: Placed }) {
       </p>
       {arrived > 0 && <p className="text-[13px] leading-[17px]">{formatTaka(arrived)} arrived</p>}
       {frozen + temporary > 0 && (
-        <FrozenPart frozen={frozen} temporary={temporary} whole={Math.max(arrived, frozen + temporary)} />
+        <FrozenPart
+          frozen={frozen}
+          temporary={temporary}
+          whole={Math.max(arrived, frozen + temporary)}
+          judgedStolen={judgedStolen}
+        />
       )}
     </>
   );
 }
 
+type FrozenProps = { frozen: number; temporary: number; whole: number; judgedStolen: boolean };
+
 /** The frozen part fills the foot of the box, as large as its share of what arrived. */
-function FrozenPart({ frozen, temporary, whole }: { frozen: number; temporary: number; whole: number }) {
+function FrozenPart({ frozen, temporary, whole, judgedStolen }: FrozenProps) {
   return (
-    <div className="relative -mx-[12px] mt-auto h-[22px] bg-moving-fill/25">
+    <div className={cn("relative -mx-[12px] mt-auto h-[22px]", judgedStolen ? "bg-moving-fill/25" : "bg-muted")}>
       <div className="absolute inset-0 flex">
         <span className="bg-frozen-fill/70" style={{ width: `${(frozen / whole) * 100}%` }} />
         <span className="bg-frozen-stripes opacity-70" style={{ width: `${(temporary / whole) * 100}%` }} />

@@ -47,7 +47,8 @@ flowchart LR
 | `cases/release.py` | Requests to lift a freeze: identity, source of the money, one step backwards |
 | `cases/freezes.py` | Amounts, freezes, approvals, confirmations, renewals, watches |
 | `cases/closing.py`, `explain/` | Outcome from numbers, texts from a model, checked by code |
-| `cases/questions.py` | Questions and account information, without a case |
+| `explain/report.py` | What a bank report may say: finished facts in plain words |
+| `cases/questions.py` | Questions and account information, without a case. Answers for the date asked about |
 | `cases/timer.py`, `clock.py` | City time, and a new look at open cases every two city minutes |
 | `assess/` | Facts about an account, weighted signals, the strong model's view |
 | `actions/gate.py` | The rule in force plus our evidence: ready requests, or what is missing |

@@ -3,11 +3,11 @@
 CALLER = {
     "RECOVERED": {
         "ENGLISH": "We found the stolen money and it is now frozen, so nobody can take it out. "
-        "Your bank will contact you about getting it back.",
+        "Please make a police report (GD) and ask your branch how you can get it back.",
         "BANGLA": "আপনার চুরি যাওয়া টাকা আমরা খুঁজে পেয়েছি এবং তা ফ্রিজ করা হয়েছে, কেউ তুলতে পারবে না। "
-        "টাকা ফেরতের বিষয়ে ব্যাংক আপনার সঙ্গে যোগাযোগ করবে।",
+        "থানায় জিডি করুন এবং টাকা কীভাবে ফেরত পাবেন তা আপনার শাখায় গিয়ে জেনে নিন।",
         "BANGLISH": "Apnar churi jawa taka amra khuje peyechi ebong freeze kora hoyeche, keu tulte "
-        "parbe na. Taka ferot er bishoye bank apnar sathe jogajog korbe.",
+        "parbe na. Thanay GD korun ebong taka kibhabe ferot paben ta apnar branch e giye jene nin.",
     },
     "PARTIAL": {
         "ENGLISH": "We could freeze part of the stolen money. The rest had already left. Please "
