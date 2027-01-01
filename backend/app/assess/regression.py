@@ -17,8 +17,9 @@ FEATURES = [
     "AMOUNT_DIFFERS", "STORY_CHANGED", "LONG_HISTORY", "DEALT_BEFORE", "NEVER_DEALT_BEFORE",
     "FROM_SUSPECT_ACCOUNT", "OTHER_VICTIMS", "ESTABLISHED_SHOP", "STEADY_AGENT",
     "LEFT_QUICKLY", "FAR_BUSIER", "ABOVE_ITS_TYPE", "QUIET_BEFORE", "NEW_SENDERS",
-    "SIM_CHANGED",
 ]  # fmt: skip
+# City Notice 2: a recent SIM change alone is not a sign of fraud. So the model never learns it.
+LEFT_OUT = {"SIM_CHANGED"}
 MODEL_FILE = Path(__file__).with_name("regression.json")
 TRAIN_CASES, TEST_CASES = 8_000, 2_000
 
@@ -57,6 +58,7 @@ def _model() -> tuple[float, dict[str, float]]:
 
 def theft_probability(names: set[str]) -> float | None:
     """None without signals, or for signals the model never saw (those of a release)."""
+    names = names - LEFT_OUT
     if not names or not names <= set(FEATURES):
         return None
     return _probability(*_model(), names)

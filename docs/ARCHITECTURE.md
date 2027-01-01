@@ -47,7 +47,7 @@ flowchart LR
 | `cases/theft.py`, `claim.py`, `linking.py` | Check the claim, trace, judge, act, link victims of one receiver |
 | `cases/release.py` | Requests to lift a freeze: identity, source of the money, one step backwards |
 | `cases/freezes.py` | Amounts, freezes, approvals, confirmations, renewals, watches |
-| `cases/closing.py`, `explain/` | Outcome from numbers, texts from a model, checked by code |
+| `cases/closing.py`, `explain/` | Outcome from numbers, texts from a model, checked by code. The strong model writes Bangla and Banglish, the small one English |
 | `explain/freeze_claims.py` | Compares what a text says about a freeze with the stored freezes |
 | `actions/bank_list.py` | Pure code: what a bank's list proves after a lost answer |
 | `explain/report.py` | What a bank report may say: finished facts in plain words |
@@ -98,7 +98,7 @@ flowchart LR
 
 **Who decides what.** Code finds facts and turns them into signals with a direction, a weight, a reason and evidence. The sum gives a band: HIGH from 60, MEDIUM from 35. One signal alone never gives more than LOW, and HIGH also needs a sign in the account's own behaviour, so a story alone can't freeze anybody for good. Only MEDIUM goes to the strong model, which can move it by one band and must name its doubts. HIGH is frozen. MEDIUM gets a temporary freeze if the bank has one. LOW gets none. The weights are our judgement, not learned, and live in `assess/weights.py`.
 
-**Second opinion (shadow mode).** A logistic regression in `assess/regression.py` is trained on made-up cases from `assess/simulate.py`. Officers see its chance of theft next to the score. No decision uses it: its training data is our own assumptions, not real fraud.
+**Second opinion (shadow mode).** A logistic regression in `assess/regression.py` is trained on made-up cases from `assess/simulate.py`. Officers see its chance of theft next to the score. No decision uses it: its training data is our own assumptions, not real fraud. It leaves out SIM changes, because City Notice 2 says that one alone is no sign of fraud. The page shows it folded and last, and a test checks that only the portal reads it.
 
 **Officers can correct us, but only as advice.** When an account is unclear, `_judge` looks for corrections by officers of the same bank on accounts with mostly the same signals, also from earlier runs. The model gets them as quoted data, and the decision saves which ones it was shown. They can't do more than the model can: move the band by one step. The policy gate comes after that and still wants the bank's proof. Accounts that code finds clear never reach the model, so a correction has no effect on them.
 

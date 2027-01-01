@@ -70,12 +70,13 @@ export const useDocument = (id: number | null) =>
 
 export const useNotices = () => useQuery({ queryKey: ["notices"], queryFn: () => api<Notice[]>("/notices") });
 
-export const useCases = (filters: { run: string; status: string; flag: string }) => {
+export const useCases = (filters: { run: string; status: string; flag: string }, isReady = true) => {
   const set = Object.entries(filters).filter(([, value]) => value);
   const query = new URLSearchParams(set).toString();
   return useQuery({
     queryKey: ["cases", query],
     queryFn: () => api<CaseRow[]>(`/cases${query && `?${query}`}`),
+    enabled: isReady,
     refetchInterval: LIVE_MS,
   });
 };

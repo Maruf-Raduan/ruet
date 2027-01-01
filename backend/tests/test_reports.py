@@ -59,7 +59,7 @@ def facts(outcome: Any, band: str) -> dict[str, Any]:
 def test_report_facts_are_finished_and_in_plain_words() -> None:
     found = facts("LOST", "HIGH")
     assert found["done"] == [
-        "The caller told us how it happened",
+        "The caller answered our question about how it happened",
         "The caller could not give a police report",
         "Freeze of 20,000 Tk in NB-2 under NB-M03: rejected (evidence missing)",
     ]

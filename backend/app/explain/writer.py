@@ -8,11 +8,11 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.explain.freeze_claims import FreezeState, freeze_problems
-from app.explain.privacy import numbers_in, problems_in, script_problem
+from app.explain.privacy import numbers_in, problems_in, says_no_return, script_problem
 from app.explain.report import plain_report, report_problems
 from app.explain.templates import caller_text, closing_text
 from app.llm.client import LlmClient
-from app.llm.types import Link, LlmFailure, Prompt
+from app.llm.types import Link, LlmFailure, Prompt, Tier
 
 INSTRUCTIONS = """
 You write two texts about a finished bank case. Use only the given facts and never add a
@@ -20,7 +20,9 @@ number, name, promise or guess.
 
 message_to_caller: two to five short, kind and plain sentences in the language named in
 `language` (BANGLA: Bangla script. BANGLISH: Bangla in Latin letters, as people text. ENGLISH).
-Say what was done, what was not possible, and what to do next, from `facts_for_caller` only.
+Say what was done and what to do next, from `facts_for_caller` only. Say that money could not be
+frozen only if `not_frozen_taka` is above zero. Frozen money is safe: that is good news, so never
+say or suggest that it can't be returned, and never apologise for it.
 Write the way a friendly bank officer texts: everyday words, correct grammar, no literal
 translation from English. BANGLA means
 Bengali script (বাংলা অক্ষর). BANGLISH means Bangla in plain letters a to z, without accents.
@@ -37,7 +39,9 @@ report_to_bank: a short report in plain English from `facts_for_bank`, in the pa
 reported, what the records show, what was done under which document, what was decided and why, the
 amounts, and the doubts that are given. The case is finished, so write no next step, open task or
 question. Leave out what is empty. Use no internal rating or code. If the decision is that it was
-not a theft, call the money "the reported payment", never "stolen".
+not a theft, call the money "the reported payment", never "stolen". An account is an account, not
+a case. Say that the customer was asked, and not that they explained something, unless the facts
+say what they explained.
 """
 
 
@@ -58,6 +62,12 @@ class CaseFacts:
     own_accounts: set[str] = field(default_factory=set)
     other_names: set[str] = field(default_factory=set)
     freezes: FreezeState = FreezeState()
+    has_police_report: bool = False
+
+
+def writing_tier(language: str) -> Tier:
+    """The small model makes mistakes in Bangla and Banglish, so the strong one writes those."""
+    return Tier.SMALL if language == "ENGLISH" else Tier.STRONG
 
 
 async def write_texts(
@@ -88,7 +98,8 @@ async def _ask_for_texts(
     problems: list[str] = []
     for _ in range(2):
         prompt = Prompt("explain_case", INSTRUCTIONS, Texts,
-                        {**data, "avoid_these_mistakes": problems})  # fmt: skip
+                        {**data, "avoid_these_mistakes": problems},
+                        tier=writing_tier(facts.language))  # fmt: skip
         texts = await llm.ask(prompt, link)
         if isinstance(texts, LlmFailure):
             problems = [f"no model answer: {texts.reason}"]
@@ -110,12 +121,14 @@ async def _ask_for_texts(
 def fixed_text(facts: CaseFacts) -> str:
     if not facts.is_owner:
         return caller_text("RECEIVED", facts.language)
-    return closing_text(facts.outcome, facts.language, facts.freezes)
+    return closing_text(facts.outcome, facts.language, facts.freezes, facts.has_police_report)
 
 
 def check_caller_text(text: str, facts: CaseFacts) -> list[str]:
     script = script_problem(text, facts.language)
     about_freezes = freeze_problems(text, facts.freezes) if facts.is_owner else []
+    if facts.freezes.stolen and facts.freezes.total and says_no_return(text):
+        about_freezes.append("says that frozen money can't be returned, which we don't know")
     return (
         ([script] if script else [])
         + about_freezes
@@ -143,7 +156,7 @@ async def write_reply(
     problems: list[str] = []
     for _ in range(2):
         facts = {"language": language, **data, "avoid_these_mistakes": problems}
-        prompt = Prompt(purpose, instructions, Reply, facts)
+        prompt = Prompt(purpose, instructions, Reply, facts, tier=writing_tier(language))
         reply = await llm.ask(prompt, link)
         if isinstance(reply, LlmFailure):
             break
