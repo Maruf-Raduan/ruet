@@ -26,6 +26,7 @@ from app.records.recorder import Scope, record_step
 from app.understand.reader import read_files, read_message, without_model
 from app.worker.lanes import message_lane
 
+NEEDS_NO_SECOND_LOOK = ("THEFT_REPORT", "TRADE_DISPUTE", "ACCOUNT_INFO_REQUEST")
 CASE_KINDS = {
     "THEFT_REPORT": CaseKind.THEFT,
     "TRADE_DISPUTE": CaseKind.THEFT,
@@ -68,6 +69,11 @@ async def _understand(services: Services, run: Run, event: InboxEvent) -> Messag
     )
     if isinstance(understanding, LlmFailure):
         understanding = without_model(payload["transfer_ref"], bool(attachments))
+    if payload["transfer_ref"] and understanding.intent not in NEEDS_NO_SECOND_LOOK:
+        # A customer who picks a payment in the app writes about that payment. A model can
+        # misread a word, and then a theft would be missed.
+        understanding.unclear.append(f"Read as {understanding.intent}, but a payment was chosen")
+        understanding.intent = "THEFT_REPORT"
     message = Message(
         run_id=run.id, message_id=payload["id"], bank=payload["bank"],
         customer=payload["customer"], text=payload["text"],

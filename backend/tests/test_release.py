@@ -70,6 +70,23 @@ async def test_money_from_a_stranger_stays_frozen(sessions: Sessions) -> None:
     assert world.city.closed["K-1"].outcome == "RELEASE_REFUSED"
 
 
+async def test_a_misread_report_is_still_handled_as_a_theft(sessions: Sessions) -> None:
+    world = World(sessions, intent="RELEASE_REQUEST")
+    await world.prepare()
+    await world.report()
+    assert len(world.city.requests("REQUEST_FREEZE")) == 1
+
+
+async def test_release_without_any_freeze_is_checked_as_a_report(sessions: Sessions) -> None:
+    world = World(sessions, intent="RELEASE_REQUEST", amounts=[20_000])
+    await world.prepare()
+    await world.report(transfer_ref=None)
+    await world.finish("ASK_CALLER", status="AVAILABLE", evidence_id="ST-1", text="TX-1")
+    async with sessions() as session:
+        case = await session.scalar(select(Case))
+    assert case and case.kind == "THEFT"
+
+
 def message(name: str, accounts: list[str], ref: str | None = None, **told: Any) -> Message:
     understanding = {"transfer_ids": [], "amounts": [], "accounts": [], "victim_name": None,
                      "whose_money": "OWN", **told}  # fmt: skip

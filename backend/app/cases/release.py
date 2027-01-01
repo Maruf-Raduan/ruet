@@ -15,6 +15,7 @@ from app.assess.weights import WEIGHTS, Band
 from app.cases import freezes as plan
 from app.cases.closing import CaseResult, close_case, is_last_chance
 from app.cases.judging import judge_once
+from app.cases.theft import advance_theft
 from app.cases.work import CaseWork
 from app.city.errors import CityError
 from app.city.schemas import AccountTransfer, Freeze, FullAccount, ReleaseFreeze, SendCode
@@ -40,10 +41,15 @@ async def advance_release(work: CaseWork) -> list[int]:
 
     account, freeze = await _find_freeze(work, tracer)
     if account is None or freeze is None:
-        await close_case(
-            work, CaseResult("REJECTED", "None of the customer's accounts has a freeze")
+        # Nothing to lift, so the message was about something else. Check it as a report, which
+        # asks the caller and ends as REJECTED if no payment fits.
+        await work.save_case(kind=CaseKind.THEFT)
+        await work.step(
+            "case",
+            "NO_FREEZE_FOUND",
+            "None of the customer's accounts has a freeze. Checked as a report",
         )
-        return []
+        return await advance_theft(work)
     if work.case.account_id != account.account_id:
         await work.save_case(account_id=account.account_id)
 

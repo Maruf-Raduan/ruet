@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BACKEND = Path(__file__).parent.parent
-WORKERS = 2  # Each loads two SDKs. Four ran a 16 GB laptop out of memory
+WORKERS = 2  # Each loads two SDKs, and four left a 16 GB laptop with 0.5 GB free
 
 
 def run(name: str, *command: str) -> bool:
@@ -35,10 +35,11 @@ def run(name: str, *command: str) -> bool:
 
 
 def main() -> int:
+    tests = (BACKEND / "tests").glob("test_*.py")
     jobs = [("lint", "ruff", "check", "."), ("format", "ruff", "format", "--check", ".")]
     jobs += [
         (path.stem, "pytest", "-q", "-p", "no:cacheprovider", f"tests/{path.name}")
-        for path in sorted((BACKEND / "tests").glob("test_*.py"))
+        for path in sorted(tests, key=lambda path: -path.stat().st_size)  # Long ones first
     ]
     with ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(lambda job: run(*job), jobs))
