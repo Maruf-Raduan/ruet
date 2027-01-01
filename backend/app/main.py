@@ -1,0 +1,54 @@
+"""Builds the app: event API, worker and, when built, the front end."""
+
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+
+from app.city.client import CityClient
+from app.config import Settings
+from app.db import create_engine, create_sessions, create_tables
+from app.ingest.api import router as events_router
+from app.masking import configure_logging
+from app.worker.worker import Worker
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging()
+        engine = create_engine(settings.database_url)
+        await create_tables(engine)
+        city = CityClient(settings.city_url, settings.city_key.get_secret_value())
+        app.state.settings = settings
+        app.state.sessions = create_sessions(engine)
+        app.state.worker = Worker(app.state.sessions, city, settings.city_url)
+        app.state.worker_task = asyncio.create_task(app.state.worker.run())
+        try:
+            yield
+        finally:
+            app.state.worker_task.cancel()
+            await asyncio.gather(app.state.worker_task, return_exceptions=True)
+            await city.close()
+            await engine.dispose()
+
+    app = FastAPI(title="Golden Hour", lifespan=lifespan)
+    app.include_router(events_router)
+
+    @app.get("/health")
+    async def health(request: Request) -> dict[str, str]:
+        if request.app.state.worker_task.done():
+            raise HTTPException(503, "The worker has stopped")
+        async with request.app.state.sessions() as session:
+            await session.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    if Path(settings.frontend_dist).is_dir():
+        app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
+    return app

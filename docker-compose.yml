@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: golden
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-golden}
+      POSTGRES_DB: golden_hour
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U golden -d golden_hour"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+      # Optional overrides, such as the key of a local Test Runner. Delete it to use .env alone.
+      - path: .env.local
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://golden:${DB_PASSWORD:-golden}@db:5432/golden_hour
+      # Inside a container, localhost is the container itself.
+      CITY_URL: ${CITY_URL_IN_DOCKER:-http://host.docker.internal:12027}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "9000:9000"
+    restart: unless-stopped
+
+volumes:
+  db-data:
