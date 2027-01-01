@@ -1,12 +1,13 @@
+import { ArrowRight, CircleHelp, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Tag, type Tone } from "@/components/page";
 import { minutesBetween } from "@/lib/format";
 import type { CaseRow, Flag, Freeze } from "@/lib/types";
 
-export const FLAGS: Record<Flag, { label: string; tone: Tone }> = {
-  ENDING_SOON: { label: "Freeze ending soon", tone: "moving" },
-  MOVING: { label: "Money still moving", tone: "moving" },
-  FAILED: { label: "Action failed", tone: "lost" },
-  UNSURE: { label: "Unsure", tone: "quiet" },
+export const FLAGS: Record<Flag, { label: string; tone: Tone; icon: LucideIcon }> = {
+  ENDING_SOON: { label: "Freeze ending soon", tone: "alert", icon: Timer },
+  MOVING: { label: "Money still moving", tone: "alert", icon: ArrowRight },
+  FAILED: { label: "Action failed", tone: "lost", icon: TriangleAlert },
+  UNSURE: { label: "Unsure", tone: "doubt", icon: CircleHelp },
 };
 
 const OUTCOMES: Record<string, { label: string; tone: Tone }> = {
@@ -31,7 +32,7 @@ export function CaseState({ row }: { row: Pick<CaseRow, "status" | "outcome"> })
 
 export function FlagTags({ row }: { row: Pick<CaseRow, "flags" | "next_freeze_end" | "city_now"> }) {
   return row.flags.map((flag) => (
-    <Tag key={flag} tone={FLAGS[flag].tone}>
+    <Tag key={flag} tone={FLAGS[flag].tone} icon={FLAGS[flag].icon}>
       {flag === "ENDING_SOON" && row.next_freeze_end
         ? `Freeze ends in ${minutesBetween(row.city_now, row.next_freeze_end)} min`
         : FLAGS[flag].label}

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Page({
@@ -35,14 +36,19 @@ const TONES = {
   moving: "bg-moving-fill/20 text-moving",
   frozen: "bg-frozen-fill/20 text-frozen",
   lost: "bg-lost-fill/15 text-lost",
+  /** Needs an officer now. */
+  alert: "bg-moving-fill font-semibold text-[#2b1b00]",
+  /** The service itself has doubts. */
+  doubt: "border border-dashed border-foreground/60 bg-card text-foreground",
 };
 
 export type Tone = keyof typeof TONES;
 
 /** A short state in words. Colour only repeats what the words say. */
-export function Tag({ tone = "quiet", children }: { tone?: Tone; children: React.ReactNode }) {
+export function Tag({ tone = "quiet", icon: Icon, children }: { tone?: Tone; icon?: LucideIcon; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-block rounded-sm px-1.5 py-0.5 text-[0.8125rem] font-medium whitespace-nowrap", TONES[tone])}>
+    <span className={cn("inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[0.8125rem] font-medium whitespace-nowrap", TONES[tone])}>
+      {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
       {children}
     </span>
   );
