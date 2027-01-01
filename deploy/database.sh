@@ -13,7 +13,7 @@ sql() { ./dc exec -T db psql -U golden -v ON_ERROR_STOP=1 -qAt "$@"; }
 tables_of() { ./dc exec -T db pg_dump -U golden --schema-only "$1" | grep -vE '^\\(un)?restrict '; }
 
 create_tables() {
-  ./dc run --rm --no-deps -T -e TARGET="$1" app sh -c \
+  ./dc --progress quiet run --rm --no-deps -T -e TARGET="$1" app sh -c \
     'DATABASE_URL="${DATABASE_URL%/*}/$TARGET" python -c "
 import asyncio, os
 from app.db import create_engine, create_tables
@@ -55,7 +55,7 @@ else
     exit 1
   fi
   mkdir -p "$HOME_DIR/backups"
-  ./dc stop app
+  ./dc --progress quiet stop app
   ./dc exec -T db pg_dump -U golden -Fc $DB </dev/null >"$HOME_DIR/backups/$(date +%Y%m%d-%H%M%S).dump"
   ls -t "$HOME_DIR"/backups/*.dump | tail -n +4 | xargs -r rm
   sql -d postgres -c "DROP DATABASE $DB WITH (FORCE)" -c "CREATE DATABASE $DB" </dev/null

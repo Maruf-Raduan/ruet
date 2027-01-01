@@ -17,14 +17,27 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin
 VERSION=$(git rev-parse --short "$REF")
 
+server() { ssh -i "$SSH_KEY" -o ConnectTimeout=10 -o ServerAliveInterval=5 "$SERVER" "$@"; }
+
 echo "Sending $REF ($VERSION)"
 # Only committed files are sent, so .env and .env.local can't travel by accident.
-git archive --format=tar.gz "$VERSION" | ssh -i "$SSH_KEY" "$SERVER" '
+git archive --format=tar.gz "$VERSION" | server '
   set -e
   cd ~/golden-hour
-  rm -rf src.new && mkdir src.new && tar -xzf - -C src.new
-  rm -rf src.old && { [ ! -d src ] || mv src src.old; } && mv src.new src'
-ssh -i "$SSH_KEY" "$SERVER" 'bash ~/golden-hour/src/deploy/on_server.sh' $FINAL
+  flock -n lock true || { echo "Another deploy is running" >&2; exit 1; }
+  rm -rf src.new && mkdir src.new && tar -xzf - -C src.new'
+
+# The work runs on its own on the server, so a dropped connection can't stop it halfway.
+server "cd ~/golden-hour && setsid nohup flock -n lock bash src.new/deploy/on_server.sh $FINAL \
+  >deploy.log 2>&1 </dev/null &"
+shown=0
+until grep -q '^DEPLOY ' <<<"${log:-}"; do
+  sleep 2
+  log=$(server 'cat ~/golden-hour/deploy.log' 2>/dev/null) || continue
+  tail -n "+$((shown + 1))" <<<"$log"
+  shown=$(wc -l <<<"$log")
+done
+grep -q '^DEPLOY OK' <<<"$log" || exit 1
 
 for _ in $(seq 30); do
   if curl --silent --fail --max-time 5 "https://$SITE/health"; then

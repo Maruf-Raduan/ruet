@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Runs on the server, called by deploy.sh: build, restart, wait until healthy, clean up.
-# Docker volumes are never touched.
+# Docker volumes are never touched. deploy.sh waits for the last line, DEPLOY OK or DEPLOY FAILED.
 set -euo pipefail
-cd "$(dirname "$0")"
+trap '[ $? = 0 ] && echo "DEPLOY OK" || echo "DEPLOY FAILED"' EXIT
+
+cd ~/golden-hour
+rm -rf src.old
+if [ -d src ]; then mv src src.old; fi
+mv src.new src
+cd src/deploy
 
 # The Next.js front end brings its own Dockerfile. Older versions don't have it.
 if [ -f ../frontend/Dockerfile ]; then
@@ -28,7 +34,7 @@ done
 ./database.sh || keep_old_version
 mkdir -p ~/golden-hour/caddy
 cp caddy/Caddyfile ~/golden-hour/caddy/Caddyfile
-./dc up -d --remove-orphans
+./dc --progress quiet up -d --remove-orphans
 ./dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null ||
   ./dc restart caddy
 
