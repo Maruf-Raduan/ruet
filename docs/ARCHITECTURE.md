@@ -82,7 +82,7 @@ flowchart LR
 | 504, lost answer, other 5xx | It may have happened | Repeat only lookups and harmless requests. For an action, raise `CityOutcomeUnknown`, and the caller checks `LIST_REQUESTS` first |
 | Other 4xx | Refused | Don't repeat. Record the reason |
 
-**LLM calls.** Claude first, one quick retry, then OpenAI, but only after a timeout, rate limit or server error. If nothing works, the caller gets an `LlmFailure` and takes the safe path. Outside text is sent as JSON in a data tag, with every angle bracket escaped, and the model has no tools. Each attempt is saved in `llm_calls` with its cost.
+**LLM calls.** Claude first, one quick retry, then OpenAI, but only after a timeout, rate limit, server error, or a problem with our key or bill. If nothing works, the caller gets an `LlmFailure` and takes the safe path. Outside text is sent as JSON in a data tag, with every angle bracket escaped, and the model has no tools. Each attempt is saved in `llm_calls` with its cost.
 
 **Bank rules are data.** The strong model reads each document once, into one fixed shape. Code picks the rule in force: valid issuer, own bank, already effective, not replaced, circular over manual, then later date. A topic (freeze, temporary freeze, confirm, release, channel) is decided separately, so a circular about temporary freezes leaves the normal freeze rule alone. A document from an unknown issuer fails the issuer check, and can't replace a real one. A rule change is stored with its run id, and other runs never see it.
 
@@ -93,6 +93,8 @@ flowchart LR
 **Re-plan on every event.** There is no script per case. Every event and the timer call `advance(case)`. It loads the stored state, looks the accounts up again and starts only what is missing. One lock per case. Every action is saved before it is sent, under a key made from run, case, type and purpose, so a repeat finds the saved one. After a lost answer we ask the city which actions the case has.
 
 **Who decides what.** Code finds facts and turns them into signals with a direction, a weight, a reason and evidence. The sum gives a band: HIGH from 60, MEDIUM from 35. One signal alone never gives more than LOW, and HIGH also needs a sign in the account's own behaviour, so a story alone can't freeze anybody for good. Only MEDIUM goes to the strong model, which can move it by one band and must name its doubts. HIGH is frozen. MEDIUM gets a temporary freeze if the bank has one. LOW gets none. The weights are our judgement, not learned, and live in `assess/weights.py`.
+
+**Officers can correct us, but only as advice.** When an account is unclear, `_judge` looks for corrections by officers of the same bank on accounts with mostly the same signals, also from earlier runs. The model gets them as quoted data, and the decision saves which ones it was shown. They can't do more than the model can: move the band by one step. The policy gate comes after that and still wants the bank's proof. Accounts that code finds clear never reach the model, so a correction has no effect on them.
 
 **The outcome comes from numbers.** Only permanent, active freezes count. The model words the message and the report. Code rejects a message that has another person's name, account or phone, a number that isn't in the facts, or the wrong script, and then uses a fixed text.
 

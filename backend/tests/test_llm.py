@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+import anthropic
+import httpx
 import pytest
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -9,6 +11,7 @@ from app.db import Sessions
 from app.llm import client as client_module
 from app.llm.client import LlmClient
 from app.llm.pricing import PRICES, cost_usd
+from app.llm.providers import AnthropicProvider
 from app.llm.quoting import quote_data
 from app.llm.types import CallStatus, LlmFailure, Prompt, ProviderError, Tier, Usage
 from app.models import LlmCall
@@ -80,6 +83,28 @@ async def test_only_an_outage_reaches_the_fallback(
 ) -> None:
     answer = await ask(sessions, FakeProvider("a", *results), FakeProvider("o", 1))
     assert isinstance(answer, LlmFailure) and answer.status is results[-1]
+
+
+@pytest.mark.parametrize(
+    ("http_status", "status"),
+    [(401, CallStatus.UNAVAILABLE), (529, CallStatus.UNAVAILABLE), (400, CallStatus.REFUSED)],
+)
+async def test_a_wrong_key_is_an_outage_but_a_bad_question_is_not(
+    monkeypatch: pytest.MonkeyPatch, http_status: int, status: CallStatus
+) -> None:
+    provider = AnthropicProvider("wrong", dict.fromkeys(Tier, "claude-haiku-5-5"))
+    request = httpx.Request("POST", "https://example.com")
+    error = anthropic.APIStatusError(
+        "no", response=httpx.Response(http_status, request=request), body=None
+    )
+
+    async def fail(**_: object) -> None:
+        raise error
+
+    monkeypatch.setattr(provider._client.messages, "create", fail)
+    with pytest.raises(ProviderError) as caught:
+        await provider.ask(PROMPT)
+    assert caught.value.status is status
 
 
 def test_every_configured_model_has_a_price() -> None:

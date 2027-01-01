@@ -9,16 +9,25 @@ from app.llm.types import LlmFailure
 
 
 async def judge_once(
-    work: CaseWork, subject: str, question: str, facts: dict[str, Any], signals: list[Signal]
-) -> dict[str, Any]:
-    """The model's view. Asked again only when the signals or the caller's answers changed."""
+    work: CaseWork, subject: str, question: str, facts: dict[str, Any], signals: list[Signal],
+    corrections: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """The model's view, with the officer corrections it was shown. Asked again only when the
+    signals, the caller's answers or the corrections changed."""
+    corrections = corrections or []
     basis = sorted(signal.name for signal in signals) + [str(len(work.statements))]
+    basis += [f"correction-{c['id']}" for c in corrections]
     last = await work.latest_decision(subject)
     if last and last.model_view and last.model_view["basis"] == basis:
         return last.model_view
+    if corrections:
+        facts = {**facts, "officer_corrections": [
+            {key: c[key] for key in ("decision", "band", "reason", "signals", "similarity")}
+            for c in corrections
+        ]}  # fmt: skip
     view = await ask_judge(work.services.llm, question, facts, signals, work.link)
     if isinstance(view, LlmFailure):
         # Without the model the code's band stands. Try again next time.
         return {"basis": None, "view": "SAME", "shift": 0, "reasons": [], "doubts":
-                [f"The strong model gave no answer: {view.reason}"]}  # fmt: skip
-    return {"basis": basis, "shift": view.shift, **view.model_dump()}
+                [f"The strong model gave no answer: {view.reason}"], "corrections": []}  # fmt: skip
+    return {"basis": basis, "shift": view.shift, **view.model_dump(), "corrections": corrections}

@@ -135,9 +135,10 @@ class OpenAiProvider:
 
 
 def _provider_error(error: Exception) -> ProviderError:
-    """Errors that may pass by themselves are UNAVAILABLE. The rest are refusals."""
+    """UNAVAILABLE if the other provider can help: an outage, or a problem with our key, bill or
+    model name here. The rest is about the question itself, so it counts as refused."""
     status = getattr(error, "status_code", None)
-    passing = status is None or status in (408, 409, 429) or status >= 500
+    passing = status is None or status in (401, 402, 403, 404, 408, 409, 429) or status >= 500
     reason = f"{type(error).__name__} {status or ''}".strip()
     return ProviderError(CallStatus.UNAVAILABLE if passing else CallStatus.REFUSED, reason)
 
