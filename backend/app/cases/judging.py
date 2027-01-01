@@ -1,11 +1,16 @@
 """Asks the strong model at most once about the same picture."""
 
+import asyncio
+import contextlib
 from typing import Any
 
-from app.assess.judge import ask_judge
+from app.assess.judge import ModelView, ask_judge
 from app.assess.signals import Signal
+from app.cases.closing import MARGIN_SECONDS, seconds_for_model
 from app.cases.work import CaseWork
-from app.llm.types import LlmFailure
+from app.llm.types import CallStatus, LlmFailure
+
+LONGEST_SECONDS = 90.0
 
 
 async def judge_once(
@@ -25,7 +30,12 @@ async def judge_once(
             {key: c[key] for key in ("decision", "band", "reason", "signals", "similarity")}
             for c in corrections
         ]}  # fmt: skip
-    view = await ask_judge(work.services.llm, question, facts, signals, work.link)
+    seconds = await seconds_for_model(work, MARGIN_SECONDS)
+    view: ModelView | LlmFailure = LlmFailure(CallStatus.UNAVAILABLE, "no time left to ask")
+    if seconds > 0:
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(min(seconds, LONGEST_SECONDS)):
+                view = await ask_judge(work.services.llm, question, facts, signals, work.link)
     if isinstance(view, LlmFailure):
         # Without the model the code's band stands. Try again next time.
         return {"basis": None, "view": "SAME", "shift": 0, "reasons": [], "doubts":

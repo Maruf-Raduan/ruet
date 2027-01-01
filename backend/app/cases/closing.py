@@ -53,6 +53,13 @@ def seconds_left(work: CaseWork, at: datetime | None = None) -> float:
     return city_minutes * (work.run.seconds_per_minute or 9)
 
 
+async def seconds_for_model(work: CaseWork, reserve: float) -> float:
+    """Real seconds a model may use before `reserve` seconds are left. It reads the clock again,
+    because earlier calls in the same pass took time too."""
+    now = await work.services.clock.now(work.run)
+    return seconds_left(work, now) - reserve
+
+
 def is_last_chance(work: CaseWork) -> bool:
     """Time to close, with enough margin for the texts and the request. A result that comes in
     time is still worth waiting for: it can turn a temporary freeze into a lasting one."""
@@ -91,7 +98,10 @@ async def close_case(work: CaseWork, result: CaseResult) -> None:
         other_names=result.other_names - {first.customer["name"]},
     )  # fmt: skip
     message, report, problems = await write_texts(
-        work.services.llm, facts, work.link, max(2.0, seconds_left(work) - REQUEST_SECONDS)
+        work.services.llm,
+        facts,
+        work.link,
+        max(2.0, await seconds_for_model(work, REQUEST_SECONDS)),
     )
     statements = [s.evidence_id for s in work.statements if s.evidence_id]
     files = [f["id"] for holder in [*work.messages, *work.statements] for f in holder.files]
