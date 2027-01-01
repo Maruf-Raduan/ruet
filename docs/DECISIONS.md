@@ -1,6 +1,6 @@
 # Decisions on the test problems
 
-Played on the Test Runner and checked by hand against the bank records. The city never says who was right, so "why" is our reasoning. The table shows the latest result for each problem. Some first attempts were wrong: see the list at the end. D1, D3 and D9 were last played before the final fixes.
+Played on the Test Runner and checked by hand against the bank records. The city never says who was right, so "why" is our reasoning. The table shows the latest result for each problem. Some first attempts were wrong: see the list at the end.
 
 | Problem | Message | Decision | Why | Outcome |
 |---|---|---|---|---|
@@ -21,6 +21,18 @@ Played on the Test Runner and checked by hand against the bank records. The city
 
 test-1 holds D1 and D2, test-2 holds D4 and D3, and test-3 holds D5 and D11.
 
+## test-4 to test-6
+
+They mix the same stories. Each decision was checked again in the mix, and all cases were closed.
+
+| Problem | Messages | Decisions | Checked by hand |
+|---|---|---|---|
+| test-4 (R-47) | D7, D6, a relative's report of D6, and the "car sale" release | RECOVERED 130,000. RECOVERED 85,000 with both reports in one case. RELEASE_REFUSED | Right. The 85,000 was confirmed for good only at 23:53, after the police report |
+| test-5 (R-51) | D9, D8, and the "child is ill" release | PARTIAL, 40,000 of 60,000. RECOVERED 50,000. RELEASE_REFUSED | Right. We killed the backend in the middle, and the bank's answer to one freeze was lost. Still one request for each freeze |
+| test-6 (R-53) | D10, D12, and the rule change to DW-C12 | RELEASE_REFUSED. RECOVERED 30,000, confirmed again under DW-C12 | D12 is right. D10 is our most doubtful decision, see below |
+
+**Doubtful: D10.** The customer may be honest. The salary of 28,000 Tk is the first payment from that sender, and the records show another name than the employer they gave. We keep the freeze and tell them which papers to bring, because released money can be gone in minutes.
+
 ## What playing them taught us
 
 Each row was fixed in the general logic, not for the case.
@@ -33,3 +45,4 @@ Each row was fixed in the general logic, not for the case.
 | A temporary freeze ended after 20 minutes, not the 30 in the circular | D1 | Renew early, and record the difference |
 | The case closed while the last confirmation was running | D6 | Near the end, wait for results that are due in time |
 | "Please block the money" was read once as a request to lift a freeze | D7 | A customer who picks a payment reports that payment, whatever the model reads |
+| An account with nothing left was recorded as `FREEZE` while a request for another account was running | test-4 | Look only at the account's own requests |
