@@ -41,7 +41,7 @@ load_library() {
 ./dc up -d --wait db 2>/dev/null
 save_library
 
-sql -d postgres -c "DROP DATABASE IF EXISTS table_check" -c "CREATE DATABASE table_check" </dev/null
+sql -d postgres -c "SET client_min_messages = warning" -c "DROP DATABASE IF EXISTS table_check" -c "CREATE DATABASE table_check" </dev/null
 create_tables table_check
 create_tables $DB
 if difference=$(diff <(tables_of $DB) <(tables_of table_check)); then
