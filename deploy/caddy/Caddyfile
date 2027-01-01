@@ -1,0 +1,13 @@
+# SITE_ADDRESS is a host name, so Caddy gets a certificate by itself.
+{$SITE_ADDRESS} {
+	@backend path /api/* /events /health
+	handle @backend {
+		reverse_proxy app:9000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	handle_errors 502 503 504 {
+		respond "Starting. Try again in a moment." {err.status_code}
+	}
+}

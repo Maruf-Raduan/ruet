@@ -1,0 +1,66 @@
+# The server. Settings come from ~/golden-hour/.env, see deploy/deploy.sh.
+name: golden-hour
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: golden
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: golden_hour
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U golden -d golden_hour"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: ..
+    image: golden-hour-app
+    depends_on:
+      db:
+        condition: service_healthy
+    # CITY_URL, CITY_KEY, the LLM keys and the first logins
+    env_file: ${ENV_FILE:?}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://golden:${DB_PASSWORD:?}@db:5432/golden_hour
+    restart: unless-stopped
+
+  # Started by deploy.sh as soon as the deployed version has the Next.js front end.
+  web:
+    profiles: [web]
+    build: ../frontend
+    image: golden-hour-web
+    restart: unless-stopped
+
+  # The only service open to the internet
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    volumes:
+      # A copy made by on_server.sh, because every deploy replaces this folder.
+      - ${HOME}/golden-hour/caddy:/etc/caddy:ro
+      - caddy-data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    restart: unless-stopped
+
+  # A city to practise with. Only reachable from the server itself, so through an SSH tunnel.
+  test-runner:
+    profiles: [test]
+    image: naim145/byte-city-test-runner
+    volumes:
+      - runner-data:/data
+    ports:
+      - "127.0.0.1:12027:12027"
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  caddy-data:
+  runner-data:
