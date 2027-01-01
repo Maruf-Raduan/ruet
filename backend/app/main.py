@@ -9,10 +9,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+from app.cases.clock import CityClock
+from app.cases.services import Services
+from app.cases.timer import CaseTimer
 from app.city.client import CityClient
 from app.config import Settings
 from app.db import create_engine, create_sessions, create_tables
 from app.ingest.api import router as events_router
+from app.llm.client import create_llm
 from app.masking import configure_logging
 from app.worker.worker import Worker
 
@@ -28,13 +32,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         city = CityClient(settings.city_url, settings.city_key.get_secret_value())
         app.state.settings = settings
         app.state.sessions = create_sessions(engine)
-        app.state.worker = Worker(app.state.sessions, city, settings.city_url)
+        llm = create_llm(settings, app.state.sessions)
+        app.state.services = Services(app.state.sessions, city, llm, CityClock(city))
+        app.state.worker = Worker(app.state.services, settings.city_url)
         app.state.worker_task = asyncio.create_task(app.state.worker.run())
+        timer_task = asyncio.create_task(CaseTimer(app.state.services).run())
         try:
             yield
         finally:
             app.state.worker_task.cancel()
-            await asyncio.gather(app.state.worker_task, return_exceptions=True)
+            timer_task.cancel()
+            await asyncio.gather(app.state.worker_task, timer_task, return_exceptions=True)
             await city.close()
             await engine.dispose()
 

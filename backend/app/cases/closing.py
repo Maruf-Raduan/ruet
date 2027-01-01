@@ -1,0 +1,136 @@
+"""Explains and closes a case. Code decides the outcome, a model only words it."""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+from app.cases.work import CaseWork
+from app.city.errors import CityError
+from app.city.schemas import CloseCase, Outcome
+from app.explain.writer import CaseFacts, write_texts
+from app.models import CaseStatus
+
+MARGIN_MINUTES = 3.0
+MARGIN_SECONDS = 30.0  # Real time that the texts and the request may need
+
+
+@dataclass
+class CaseResult:
+    outcome: Outcome
+    reason: str
+    stolen: int = 0
+    frozen: int = 0
+    temporary: int = 0
+    cash_out: int = 0
+    evidence: list[str] = field(default_factory=list)
+    documents: list[str] = field(default_factory=list)
+    doubts: list[str] = field(default_factory=list)
+    accounts: list[dict[str, Any]] = field(default_factory=list)
+    other_names: set[str] = field(default_factory=set)
+    is_owner: bool = True
+
+
+NEXT_STEPS = {
+    "RECOVERED": "Your bank will contact you about the frozen money. Keep your receipts.",
+    "PARTIAL": "Make a police report (GD) and give your bank a copy. Never share a PIN or code.",
+    "LOST": "Make a police report (GD) and give your bank a copy. Never share a PIN or code.",
+    "REJECTED": "If it is about goods or a service, talk to the seller. If you have new "
+    "information or proof, write to us again.",
+    "DUPLICATE": "You don't need to do anything more. The first report covers it.",
+    "RELEASED": "You can use the money again.",
+    "RELEASE_REFUSED": "Visit your bank with papers that show where the money came from.",
+}
+
+
+def is_last_chance(work: CaseWork) -> bool:
+    """Time to close, with enough margin for the texts and the request."""
+    if work.run.ends_at is None:
+        return False
+    margin = max(MARGIN_MINUTES, MARGIN_SECONDS / (work.run.seconds_per_minute or 9))
+    return work.now >= work.run.ends_at - timedelta(minutes=min(margin, 10))
+
+
+async def close_case(work: CaseWork, result: CaseResult) -> None:
+    first = work.messages[0]
+    actions = [
+        {"action": a.type, "about": a.account_id or a.request.get("freeze_id")
+         or a.request.get("info"), "basis": a.request.get("basis"),
+         "result": (a.result or {}).get("status"), "reason": (a.result or {}).get("reason")}
+        for a in work.actions
+        if a.type != "WATCH_ACCOUNT"
+    ]  # fmt: skip
+    facts = CaseFacts(
+        outcome=result.outcome,
+        language=first.understanding["language"],
+        is_owner=result.is_owner,
+        for_caller=_for_caller(result),
+        for_bank={
+            "outcome": result.outcome, "why": result.reason,
+            "reported": first.understanding["summary"], "stolen_taka": result.stolen,
+            "frozen_for_good_taka": result.frozen, "frozen_temporarily_taka": result.temporary,
+            "taken_out_as_cash_taka": result.cash_out, "accounts": result.accounts,
+            "actions": actions, "documents": result.documents, "doubts": result.doubts[:5],
+        },
+        own_accounts=work.own_accounts if result.is_owner else set(),
+        other_names=result.other_names - {first.customer["name"]},
+    )  # fmt: skip
+    message, report, problems = await write_texts(work.services.llm, facts, work.link)
+    statements = [s.evidence_id for s in work.statements if s.evidence_id]
+    files = [f["id"] for holder in [*work.messages, *work.statements] for f in holder.files]
+    evidence = list(dict.fromkeys(result.evidence + statements + files))
+    closing = CloseCase(
+        outcome=result.outcome, message_to_caller=message, report_to_bank=report,
+        evidence=evidence,
+    )  # fmt: skip
+    try:
+        await work.services.city.close_case(work.run.city_run_id, work.case.city_case_id, closing)
+    except CityError as error:
+        # After a lost answer the case may be closed already.
+        state = await work.services.city.get_run(work.run.city_run_id)
+        case = next((c for c in state.cases if c.case_id == work.case.city_case_id), None)
+        if case is None or case.closed_at is None:
+            raise error
+    await work.save_case(
+        status=CaseStatus.CLOSED, outcome=result.outcome, closed_at=work.now,
+        message_to_caller=message, report_to_bank=report, next_check_at=None,
+    )  # fmt: skip
+    await work.decide(
+        "CASE", result.outcome, result.reason, documents=result.documents, evidence=evidence,
+        doubts=result.doubts
+        + [f"The model's message was not used: {problem}" for problem in problems],
+    )  # fmt: skip
+
+
+def _for_caller(result: CaseResult) -> dict[str, Any]:
+    if not result.is_owner:
+        return {
+            "what_happened": "We received the report and are acting on it. We can't share "
+            "details, because the account belongs to somebody else.",
+            "next_step": "The account owner should contact their own bank and make a police "
+            "report (GD).",
+        }
+    facts: dict[str, Any] = {"outcome": OUTCOME_IN_WORDS[result.outcome],
+                             "next_step": NEXT_STEPS[result.outcome]}  # fmt: skip
+    if result.stolen and result.outcome != "REJECTED":
+        facts["your_payment_taka"] = result.stolen
+        facts["frozen_taka"] = result.frozen
+        if result.temporary:
+            facts["frozen_for_a_short_time_only_taka"] = result.temporary
+            facts["outcome"] = (
+                "Part or all of the money is held for a short time only, because the proof for a "
+                "lasting freeze is missing. It can still be lost"
+            )
+        facts["already_gone_taka"] = max(0, result.stolen - result.frozen - result.temporary)
+    return facts
+
+
+OUTCOME_IN_WORDS = {
+    "RECOVERED": "All of the stolen money is frozen, so nobody can take it out",
+    "PARTIAL": "Part of the stolen money is frozen. The rest had already left",
+    "LOST": "The money had left before it could be frozen",
+    "REJECTED": "The bank records don't show a theft that we can act on. Nothing was frozen",
+    "DUPLICATE": "The same matter was already reported and handled",
+    "RELEASED": "The payment was checked and the freeze is lifted",
+    "RELEASE_REFUSED": "The freeze stays. What you told us doesn't match the bank records well "
+    "enough",
+}

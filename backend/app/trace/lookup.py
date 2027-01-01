@@ -1,6 +1,7 @@
 """Looks accounts up in the city, saves them as graph nodes and edges, and runs the trace."""
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import func
@@ -39,16 +40,19 @@ class MoneyTracer:
         return transfer
 
     async def trace(
-        self, reported: Transfer, stolen: int | None = None, stop_at: frozenset[str] = frozenset()
+        self, reported: list[Transfer], ends_trail: Callable[[str], bool] = lambda _: False
     ) -> Trail:
-        """Follow the money, loading whole rounds of accounts side by side as they turn up."""
+        """Follow the money, loading whole rounds of accounts side by side as they turn up.
+        `ends_trail` is asked about each account once it has been looked up."""
         graph = Graph()
+        stop_at: frozenset[str] = frozenset()
         while True:
-            trail = follow_money(graph, reported, stolen, stop_at)
+            trail = follow_money(graph, reported, stop_at)
             if not trail.missing:
                 return trail
             ledgers = await asyncio.gather(*[self.ledger(name) for name in sorted(trail.missing)])
             graph.ledgers.update({ledger.account_id: ledger for ledger in ledgers})
+            stop_at |= {ledger.account_id for ledger in ledgers if ends_trail(ledger.account_id)}
 
     async def ledger(self, account_id: str) -> Ledger:
         account, listed = await asyncio.gather(

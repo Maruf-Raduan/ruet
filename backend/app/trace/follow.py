@@ -9,7 +9,6 @@ Each step carries at most the stolen money that is still in the account.
 
 import heapq
 from dataclasses import dataclass, field
-from datetime import datetime
 
 from app.trace.graph import CASH, Graph, Transfer
 
@@ -77,20 +76,19 @@ class Trail:
 
 
 def follow_money(
-    graph: Graph,
-    reported: Transfer,
-    stolen: int | None = None,
-    stop_at: frozenset[str] = frozenset(),
+    graph: Graph, reported: list[Transfer], stop_at: frozenset[str] = frozenset()
 ) -> Trail:
-    """Follow a reported transfer. The trail ends at cash, at `stop_at` (such as honest
-    shops), at the victim, and at accounts we haven't loaded, which go into `missing`."""
-    amount = min(stolen or reported.amount, reported.amount)
-    trail = Trail(source=reported.from_account, stolen=amount)
+    """Follow the reported transfers of one victim. The trail ends at cash, at `stop_at`
+    (such as honest shops), at the victim, and at accounts we haven't loaded, which go
+    into `missing`."""
+    trail = Trail(reported[0].from_account, sum(transfer.amount for transfer in reported))
     own_money: dict[str, int] = {}
-    queued = {reported.ref}
+    stolen_refs = {transfer.ref for transfer in reported}
+    queued = set(stolen_refs)
     # (time, entry number, transfer). The number keeps the list order within one minute.
-    queue: list[tuple[datetime, int, Transfer]] = []
-    entries = 0
+    queue = [(transfer.at, number, transfer) for number, transfer in enumerate(reported)]
+    heapq.heapify(queue)
+    entries = len(queue)
 
     def arrive(transfer: Transfer, part: int, hops: int) -> None:
         nonlocal entries
@@ -129,9 +127,11 @@ def follow_money(
                 entries += 1
                 heapq.heappush(queue, (later.at, entries, later))
 
-    arrive(reported, amount, 1)
     while queue:
         _, _, transfer = heapq.heappop(queue)
+        if transfer.ref in stolen_refs:
+            arrive(transfer, transfer.amount, 1)
+            continue
         assert transfer.from_account is not None
         account = trail.accounts[transfer.from_account]
         in_account = account.arrived - account.left

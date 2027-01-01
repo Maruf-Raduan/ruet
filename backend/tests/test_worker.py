@@ -1,11 +1,14 @@
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from sqlalchemy import select
 
+from app.cases.clock import CityClock
+from app.cases.services import Services
 from app.city.errors import CityError, CityUnavailable
 from app.db import Sessions
 from app.ingest.store import store_event
@@ -42,9 +45,16 @@ async def store_all(sessions: Sessions, *payloads: dict[str, Any]) -> None:
             await store_event(session, CITY, payload)
 
 
+@pytest.fixture(autouse=True)
+def messages_need_no_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the queue. Case work has its own tests."""
+    monkeypatch.setitem(handlers.HANDLERS, "MESSAGE", handlers.note_event)
+
+
 @contextlib.asynccontextmanager
 async def working(sessions: Sessions, city: FakeCity) -> AsyncIterator[Worker]:
-    worker = Worker(sessions, city, CITY, retry_delay=0.01)  # type: ignore[arg-type]
+    services = Services(sessions, city, None, CityClock(city))  # type: ignore[arg-type]
+    worker = Worker(services, CITY, retry_delay=0.01)
     task = asyncio.create_task(worker.run())
     try:
         yield worker
@@ -141,7 +151,10 @@ async def test_one_case_in_order_and_cases_side_by_side(
     await store_all(sessions, *inbox)
     async with sessions.begin() as session:
         run_id = await session.scalar(select(Run.id))
-        case = Case(run_id=run_id, city_case_id="C-1", lane="message:MSG-1")
+        case = Case(
+            run_id=run_id, city_case_id="C-1", lane="message:MSG-1", kind="THEFT", bank="BCB",
+            customer_id="C-1", opened_at=datetime.now(UTC),
+        )  # fmt: skip
         session.add(case)
         await session.flush()
         session.add(
@@ -152,6 +165,8 @@ async def test_one_case_in_order_and_cases_side_by_side(
                 idempotency_key="k",
                 city_action_id="A-1",
                 request={},
+                purpose="k",
+                planned_at=datetime.now(UTC),
             )  # fmt: skip
         )
 
