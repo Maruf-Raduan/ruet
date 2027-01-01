@@ -72,7 +72,7 @@ The slow first freezes have outside reasons, except D8. D4 waited 5 minutes for 
 
 ### Doubtful
 
-Nothing here is fixed yet.
+The first and the fourth are fixed since (`cases/questions.py`, `tests/test_answers_by_date.py`). The other three are open.
 
 | Where | What we saw | Cause |
 |---|---|---|
