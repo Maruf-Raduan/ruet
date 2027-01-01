@@ -98,7 +98,7 @@ flowchart LR
 
 **The outcome comes from numbers.** Only permanent, active freezes count. The model words the message and the report. Code rejects a message that has another person's name, account or phone, a number that isn't in the facts, or the wrong script, and then uses a fixed text.
 
-**Lifting a freeze needs more than owning the account.** The sender must have paid before, regularly and in a similar amount, and the explanation must fit. In doubt the freeze stays, because released money can be gone in minutes.
+**Lifting a freeze needs more than owning the account.** The sender must have paid before, regularly and in a similar amount, and the explanation must fit: the source that the customer names must have sent this very payment, not just some earlier one. In doubt the freeze stays, because released money can be gone in minutes.
 
 **The API wins over a document.** On the Test Runner a NEON temporary freeze ended after 20 minutes, while NB-C14 promises 30. So we renew early and record the difference.
 

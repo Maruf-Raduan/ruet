@@ -51,3 +51,20 @@
 8. After a rule change, freezes are confirmed again under the new document, also in closed cases.
 9. Played D1 to D12 and test-1 to test-3, and reviewed by hand. Not all were replayed after the last fixes. See the table in [DECISIONS.md](DECISIONS.md).
 10. The weights are our judgement, and 12 distinct problems are a small sample. Real cases will need other values.
+
+## Step 7: hardening, checks 1 to 8
+
+All on the real Test Runner, unless a line says otherwise.
+
+| Check | How | Result |
+|---|---|---|
+| 1. Event sent twice | All events of a running run resent from the city's inbox | 6 of 6 answered `duplicate`, no new action |
+| 2. Backend killed mid-run | `docker kill` with two freeze requests in flight, 15 s down | 3 missed events fetched, each freeze requested once, 3 of 3 cases closed |
+| 3. 503 and 504 | A 504 for a freeze in the same run, and tests for 503 | The bank's list showed it had the request. Not sent again |
+| 4. Rule change | test-6, DW-C12 replaces DW-C11 | Freeze confirmed under DW-C12, and the document counts only in its run |
+| 5. Two runs at once, and a second R-1 | R-44 and R-45 together, two stored R-1 | No row of a case belongs to another run |
+| 6. Wrong keys | D1 with a wrong Anthropic key, then with both wrong | OpenAI took over, 20,000 recovered. With both wrong: no permanent freeze, doubts recorded, case closed (R-56) |
+| 7. Injection | Not run yet | |
+| 8. Phone numbers in logs | Search in the city's format and real formats, with a control | 0 in logs, steps, decisions and errors |
+
+The checks found four real faults, all fixed with a test: a wrong key counted as a refusal, so the fallback never started. Strong records alone could freeze for good while no model could read the message. A model that hangs could keep a case open past the end of the run. And an account with nothing left was recorded as frozen.

@@ -15,7 +15,7 @@ Played on the Test Runner and checked by hand against the bank records. The city
 | D8 | "Money was cut twice", one transfer id given | Found the second payment, followed both to a third bank | Both payments merged in one account. The bank's answer was lost, so we checked before asking again | RECOVERED, 50,000 |
 | D9 | 60,000 Tk, PIN given to a false official | Two freezes | Split over three accounts. 20,000 was already cash | PARTIAL, 40,000 |
 | D9 | "Child is ill, release my wallet" | Keep the freeze | It is the reported money, and the records show another sender than the one named | RELEASE_REFUSED |
-| D10 | "My salary is frozen", 28,000 Tk | Keep the freeze | First payment ever from this sender, and not the employer named | RELEASE_REFUSED |
+| D10 | "My salary is frozen", 28,000 Tk | Keep the freeze | The employer named stopped paying in September. This money came from a stranger's personal account | RELEASE_REFUSED |
 | D11 | Asks for the balance of a partner's account | Reply without any detail | City Notice 2: only the owner may know | No case |
 | D12 | 30,000 Tk "returned" after a fake SMS | Freeze, then confirm under the new circular | DW-C12 replaced DW-C11 and also wants the caller's statement | RECOVERED, 30,000 |
 
@@ -29,9 +29,24 @@ They mix the same stories. Each decision was checked again in the mix, and all c
 |---|---|---|---|
 | test-4 (R-47) | D7, D6, a relative's report of D6, and the "car sale" release | RECOVERED 130,000. RECOVERED 85,000 with both reports in one case. RELEASE_REFUSED | Right. The 85,000 was confirmed for good only at 23:53, after the police report |
 | test-5 (R-51) | D9, D8, and the "child is ill" release | PARTIAL, 40,000 of 60,000. RECOVERED 50,000. RELEASE_REFUSED | Right. We killed the backend in the middle, and the bank's answer to one freeze was lost. Still one request for each freeze |
-| test-6 (R-53) | D10, D12, and the rule change to DW-C12 | RELEASE_REFUSED. RECOVERED 30,000, confirmed again under DW-C12 | D12 is right. D10 is our most doubtful decision, see below |
+| test-6 (R-53) | D10, D12, and the rule change to DW-C12 | RELEASE_REFUSED. RECOVERED 30,000, confirmed again under DW-C12 | Right. D10 was checked again, see below |
 
-**Doubtful: D10.** The customer may be honest. The salary of 28,000 Tk is the first payment from that sender, and the records show another name than the employer they gave. We keep the freeze and tell them which papers to bring, because released money can be gone in minutes.
+### D10, checked again
+
+D10 was our most doubtful decision, because the customer did name their real employer. We checked whether a payroll provider could explain the other sender.
+
+| Checked | Found |
+|---|---|
+| Payroll manuals BC-M11, DW-M07, NB-M11, OH-M09, SK-M08 | The employer signs, sends the list and holds the full sum in its own account. No manual describes a payroll provider |
+| All other documents, with the circulars | None mentions salaries paid by another company |
+| NB-M03 2.2 and 2.3 | For a salary, the employer should have paid this account before. If the statement and the records disagree, the freeze stays |
+| The employer named, Meghna Garments | A business account that pays its staff between the 2nd and the 5th, always with the note "salary". It paid this customer 16,000 Tk on 3 July, 3 August and 3 September, and nothing since |
+| The sender of the 28,000 Tk | A personal account of another person, opened in 2019. It gets 18,000 Tk and takes out 16,500 Tk in cash each month. No other payment of 1,000 Tk or more to any account |
+| The payment | 28,000 Tk, not 16,000. 31 December at 20:10, not the start of a month. No note |
+
+Nothing supports the customer, so **the freeze stays**. What remains open: nobody has reported the 28,000 Tk as stolen, so we can't say that it was.
+
+The check gave one general rule, now a signal for every bank: the source that the customer names must have sent *this* payment. Clause 2.2 alone would be a trap here, since the employer did pay before. The reason now says so (`SOURCE_PAYS_FROM_ELSEWHERE`).
 
 ## What playing them taught us
 
@@ -46,3 +61,6 @@ Each row was fixed in the general logic, not for the case.
 | The case closed while the last confirmation was running | D6 | Near the end, wait for results that are due in time |
 | "Please block the money" was read once as a request to lift a freeze | D7 | A customer who picks a payment reports that payment, whatever the model reads |
 | An account with nothing left was recorded as `FREEZE` while a request for another account was running | test-4 | Look only at the account's own requests |
+| No model could read the message, and strong records alone could still freeze for good | Hardening | Without any reading, only a temporary freeze |
+| A wrong key counted as a refusal, so the other provider was never asked | Hardening | Key and billing errors count as "unavailable" |
+| A model that hangs kept a case open past the end of the run | Hardening | Models get only the time that is left |

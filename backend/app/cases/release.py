@@ -18,12 +18,21 @@ from app.cases.judging import judge_once
 from app.cases.theft import advance_theft
 from app.cases.work import CaseWork
 from app.city.errors import CityError
-from app.city.schemas import AccountTransfer, Freeze, FullAccount, ReleaseFreeze, SendCode
+from app.city.schemas import (
+    AccountTransfer,
+    Freeze,
+    FullAccount,
+    LimitedAccount,
+    ReleaseFreeze,
+    SendCode,
+)
 from app.models import ActionStatus, Case, CaseKind
 from app.trace.lookup import MoneyTracer
 
 FROZEN = ("STARTING", "ACTIVE", "UNDER_REVIEW")
 MAX_TRIES = 2
+MAX_SENDERS = 5  # Earlier senders to look up when the customer names a source
+Account = FullAccount | LimitedAccount
 
 
 async def advance_release(work: CaseWork) -> list[int]:
@@ -184,7 +193,7 @@ async def _signals(
                 w.amount_fits if fits else w.amount_unusual,
                 f"{payment.amount} Tk against {usual:.0f} Tk usually from this sender",
                 refs))  # fmt: skip
-        signals += await _sender_signals(work, tracer, payment)
+        signals += await _sender_signals(work, tracer, behaviour, payment)
     if behaviour.quick_exit() or len(behaviour.new_senders()) > 2:
         signals.append(Signal("ACCOUNT_SUSPECT", w.account_suspect,
             "The account itself passed money on quickly or got it from several strangers",
@@ -193,7 +202,7 @@ async def _signals(
 
 
 async def _sender_signals(
-    work: CaseWork, tracer: MoneyTracer, payment: AccountTransfer
+    work: CaseWork, tracer: MoneyTracer, behaviour: Behaviour, payment: AccountTransfer
 ) -> list[Signal]:
     """One step backwards: who sent the money, and is it money somebody reported?"""
     w, signals = WEIGHTS, []
@@ -219,21 +228,59 @@ async def _sender_signals(
         signals.append(Signal("SENDER_SUSPECT", w.sender_suspect,
             "The sender passed on money that had just come in, or got it from several strangers",
             [payment.ref]))  # fmt: skip
+    source = await _source_signal(work, behaviour, payment, sender_account)
+    return [*signals, source] if source else signals
+
+
+async def _source_signal(
+    work: CaseWork, behaviour: Behaviour, payment: AccountTransfer, sender: Account
+) -> Signal | None:
+    """Did the source that the customer names send this very payment? That it paid the account
+    at some other time proves nothing about this money (NB-M03 2.2 and 2.3, OH-M05 2.2)."""
     people = [
         name.lower()
         for s in work.answers("SOURCE_OF_MONEY")
         for name in (s.reading or {}).get("people", [])
     ]
-    if isinstance(sender_account, FullAccount) and people:
-        words = {word for word in sender_account.owner.lower().split() if len(word) > 3}
-        if any(word in name for name in people for word in words):
-            signals.append(Signal("SOURCE_NAMED", w.source_named,
-                "The customer named the real sender", [payment.ref]))  # fmt: skip
-        else:
-            signals.append(Signal("SOURCE_DOES_NOT_FIT", w.source_does_not_fit,
-                "The records show another sender than the customer named",
-                [payment.ref]))  # fmt: skip
-    return signals
+    if not people or not isinstance(sender, FullAccount):
+        return None
+    if _is_named(sender, people):
+        return Signal("SOURCE_NAMED", WEIGHTS.source_named,
+                      "The customer named the real sender", [payment.ref])  # fmt: skip
+    earlier = await _paid_by_source(work, behaviour, payment, people)
+    if earlier:
+        return Signal("SOURCE_PAYS_FROM_ELSEWHERE", WEIGHTS.source_does_not_fit,
+            f"The source the customer named paid this account before, last on "
+            f"{max(t.at for t in earlier):%d %B %Y}, but this payment came from someone else",
+            [payment.ref, *[t.ref for t in earlier[:5]]])  # fmt: skip
+    return Signal("SOURCE_DOES_NOT_FIT", WEIGHTS.source_does_not_fit,
+                  "The records show another sender than the customer named",
+                  [payment.ref])  # fmt: skip
+
+
+def _is_named(account: Account, people: list[str]) -> bool:
+    if not isinstance(account, FullAccount):
+        return False
+    words = {word for word in account.owner.lower().split() if len(word) > 3}
+    return any(word in name for name in people for word in words)
+
+
+async def _paid_by_source(
+    work: CaseWork, behaviour: Behaviour, payment: AccountTransfer, people: list[str]
+) -> list[AccountTransfer]:
+    """Earlier notable payments whose sender is the source that the customer names."""
+    earlier = [t for t in behaviour.transfers if t.dir == "IN" and t.at < payment.at
+               and t.amount >= limits.NOTABLE_AMOUNT and t.other != payment.other]  # fmt: skip
+    for name in list(dict.fromkeys(t.other for t in earlier if t.other))[:MAX_SENDERS]:
+        try:
+            account = await work.services.city.get_account(work.run.city_run_id, name)
+        except CityError as error:
+            if error.status != 404:  # Cash and closed accounts have no record
+                raise
+            continue
+        if _is_named(account, people):
+            return [t for t in earlier if t.other == name]
+    return []
 
 
 async def _weigh(
