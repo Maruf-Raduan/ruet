@@ -24,9 +24,10 @@ class Weights(BaseSettings):
 
     # For theft
     story_of_theft: int = 25
-    story_confirmed: int = 5
+    story_confirmed: int = 10
     left_quickly: int = 25
     far_busier: int = 15
+    above_its_type: int = 10
     quiet_before: int = 10
     several_new_senders: int = 20
     two_new_senders: int = 10

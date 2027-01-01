@@ -42,8 +42,10 @@ def problems_in(
 
 
 def script_problem(text: str, language: str) -> str | None:
-    """Banglish and English use Latin letters, and Bangla mostly its own."""
+    """Banglish and English use plain Latin letters, and Bangla mostly its own."""
     bangla = sum(1 for char in text if "\u0980" <= char <= "\u09ff")
     latin = sum(1 for char in text if char.isascii() and char.isalpha())
-    wrong = latin > bangla if language == "BANGLA" else bangla > 0
+    # Letters (L) and marks (M): Bangla vowel signs are marks.
+    accented = any(not char.isascii() and unicodedata.category(char)[0] in "LM" for char in text)
+    wrong = latin > bangla if language == "BANGLA" else accented
     return f"is not written properly in {language}" if wrong else None

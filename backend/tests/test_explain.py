@@ -21,6 +21,7 @@ def test_scripts_are_not_mixed() -> None:
     assert check_caller_text(
         "Bank sh\u09c0ghroi jogajog korbe.", replace(FACTS, language="BANGLISH")
     )
+    assert check_caller_text("Taka bair\u00e9 geche.", replace(FACTS, language="BANGLISH"))
     assert check_caller_text("The money is safe.", replace(FACTS, language="BANGLA"))
 
 

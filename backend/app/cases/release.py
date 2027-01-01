@@ -252,8 +252,9 @@ async def _weigh(
     if band is not Band.MEDIUM:
         return band, None
     question = (
-        "Should this freeze be lifted? Here MORE means the customer's explanation fits the "
-        "records better than the score says, and LESS means it fits worse."
+        "Should this freeze be lifted? Here the effects are different. MORE: the customer's "
+        "explanation fits the records, and the freeze is lifted for good. SAME or LESS: the "
+        "freeze stays, and the customer can bring papers to the bank."
     )
     view = await judge_once(work, behaviour.account.account_id, question, facts, signals)
     return shifted(band, view["shift"]), view

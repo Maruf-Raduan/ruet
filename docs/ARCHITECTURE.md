@@ -10,6 +10,12 @@ flowchart LR
     DB -- pending events --> Worker
     Worker --> Handlers[handlers]
     Handlers --> Client[city/client] -- requests --> City
+    Handlers --> Advance[cases/advance]
+    Timer[cases/timer] --> Advance
+    Advance --> Assess[assess: signals, judge]
+    Advance --> Gate[actions/gate: bank rules]
+    Gate --> Executor[actions/executor] --> Client
+    Advance --> Writer[explain: texts, privacy check]
     Handlers --> Recorder[records/recorder] --> DB
     Client -- missed events --> Worker
 ```
@@ -31,6 +37,18 @@ flowchart LR
 | `rules/library.py` | Documents and rules in Postgres, with the rule changes of each run |
 | `trace/follow.py` | Pure code: follow stolen money forward through a graph |
 | `trace/lookup.py` | Look accounts up in parallel and save them as nodes and edges |
+| `understand/` | Messages, answers and PDFs to structured claims |
+| `cases/intake.py`, `matching.py` | New message: open a case, join one, close as duplicate, or reply |
+| `cases/advance.py` | The one entry point for case work. Safe to call any number of times |
+| `cases/theft.py`, `claim.py`, `linking.py` | Check the claim, trace, judge, act, link victims of one receiver |
+| `cases/release.py` | Requests to lift a freeze: identity, source of the money, one step backwards |
+| `cases/freezes.py` | Amounts, freezes, approvals, confirmations, renewals, watches |
+| `cases/closing.py`, `explain/` | Outcome from numbers, texts from a model, checked by code |
+| `cases/questions.py` | Questions and account information, without a case |
+| `cases/timer.py`, `clock.py` | City time, and a new look at open cases every two city minutes |
+| `assess/` | Facts about an account, weighted signals, the strong model's view |
+| `actions/gate.py` | The rule in force plus our evidence: ready requests, or what is missing |
+| `actions/executor.py` | Start each action once, also after a crash or a lost answer |
 | `records/recorder.py` | The one way to write a step |
 | `masking.py` | Hide phone numbers and secrets in logs and steps |
 | `models.py` | Tables |
@@ -61,10 +79,22 @@ flowchart LR
 
 **Mixed money needs an assumption.** Payments of up to 5% of the stolen money come out of the account's own money while it lasts. Every other payment carries the stolen money first. Each step carries at most the stolen money still there. We chose this because people buy groceries while stolen money passes through, and a shop should not join the trail for that. Every trace states the assumption.
 
+**Re-plan on every event.** There is no script per case. Every event and the timer call `advance(case)`. It loads the stored state, looks the accounts up again and starts only what is missing. One lock per case. Every action is saved before it is sent, under a key made from run, case, type and purpose, so a repeat finds the saved one. After a lost answer we ask the city which actions the case has.
+
+**Who decides what.** Code finds facts and turns them into signals with a direction, a weight, a reason and evidence. The sum gives a band: HIGH from 60, MEDIUM from 35. One signal alone never gives more than LOW, and HIGH also needs a sign in the account's own behaviour, so a story alone can't freeze anybody for good. Only MEDIUM goes to the strong model, which can move it by one band and must name its doubts. HIGH is frozen. MEDIUM gets a temporary freeze if the bank has one. LOW gets none. The weights are our judgement, not learned, and live in `assess/weights.py`.
+
+**The outcome comes from numbers.** Only permanent, active freezes count. The model words the message and the report. Code rejects a message that has another person's name, account or phone, a number that isn't in the facts, or the wrong script, and then uses a fixed text.
+
+**Lifting a freeze needs more than owning the account.** The sender must have paid before, regularly and in a similar amount, and the explanation must fit. In doubt the freeze stays, because released money can be gone in minutes.
+
+**The API wins over a document.** On the Test Runner a NEON temporary freeze ended after 20 minutes, while NB-C14 promises 30. So we renew early and record the difference.
+
 **Secrets.** A bank token is deleted from our records as soon as the bank is connected.
 
 ## Limits
 
 - Only one worker process may run. Lanes live in its memory, so a second process would do the same work twice.
+- Two cases that trace money through one account share its balance. If one is faster, the other gets `INSUFFICIENT_BALANCE`, looks again and freezes what is left.
+- The records don't say which payment a freeze is about. We take the latest one with the same amount.
 - Tables are created at startup, without migrations. Changing an existing table needs a manual change or a new database.
 - Customer text is stored as it arrived in `inbox_events`. Only logs and steps are masked.

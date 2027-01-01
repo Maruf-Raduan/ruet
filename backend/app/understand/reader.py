@@ -33,7 +33,10 @@ or nonsense.
 """
 ANSWER = f"""
 A bank asked a customer one question. You read the answer and compare it with what they said
-before. A new detail or a better estimate is not a contradiction. A different story is.
+before. contradicts_earlier is true only if both versions can't be true together, such as "I
+never paid" and then "I paid for a phone". People first write in panic and explain later. More
+detail, a reason, another order, a better estimate or a clearer wording of the same events is
+NOT a contradiction. If you can tell one story that holds both versions, answer false.
 {NUMBERS}{STORIES}
 """
 FILE = """
@@ -64,7 +67,9 @@ async def read_answer(
     llm: LlmClient, question: str, answer: str, earlier: list[str], link: Link
 ) -> AnswerReading | LlmFailure:
     data: dict[str, object] = {"question": question, "answer": answer, "said_before": earlier}
-    return await llm.ask(Prompt("understand_answer", ANSWER, AnswerReading, data), link)
+    # A wrong "contradiction" would cost a victim the money, so the strong model reads this.
+    prompt = Prompt("understand_answer", ANSWER, AnswerReading, data, tier=Tier.STRONG)
+    return await llm.ask(prompt, link)
 
 
 async def read_files(
