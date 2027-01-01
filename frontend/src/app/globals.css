@@ -142,7 +142,7 @@
     @apply rounded-sm outline-2 outline-offset-2 outline-ring;
   }
   aside :is(a, button):focus-visible {
-    @apply outline-sidebar-ring;
+    @apply -outline-offset-2 outline-sidebar-ring;
   }
   @media (prefers-reduced-motion: reduce) {
     *,

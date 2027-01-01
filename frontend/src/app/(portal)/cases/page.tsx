@@ -53,7 +53,7 @@ export default function CasesPage() {
           }
           return (
             <Empty title={status || flag ? "No case matches these filters" : "No case in this run"}>
-              <Button variant="outline" size="sm" className="mt-2" onClick={showAll}>
+              <Button variant="outline" size="sm" className="mt-2 text-foreground" onClick={showAll}>
                 Show the cases of all runs
               </Button>
             </Empty>
