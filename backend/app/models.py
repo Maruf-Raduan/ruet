@@ -4,7 +4,7 @@ The city reuses run ids (R-1 comes again with every new container), so every tab
 points to our own `runs.id`, never to the city's run id.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
@@ -17,6 +17,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
     func,
 )
@@ -42,9 +43,23 @@ class StepStatus(StrEnum):
     FAILED = "FAILED"
 
 
+CITY_ZONE = timezone(timedelta(hours=6))
+
+
+class CityDateTime(TypeDecorator[datetime]):
+    """Postgres hands every time back in UTC. Dates, months and the words a customer reads
+    must follow the city's clock, so we give the time back in the city's zone."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value: datetime | None, dialect: Any) -> datetime | None:
+        return None if value is None else value.astimezone(CITY_ZONE)
+
+
 class Base(DeclarativeBase):
     type_annotation_map = {
-        datetime: DateTime(timezone=True),
+        datetime: CityDateTime,
         dict[str, Any]: JSONB,
     }
 
