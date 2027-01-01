@@ -1,4 +1,4 @@
-import type { Account, Freeze, MoneyMapData } from "@/lib/types";
+import type { Account, Freeze, MoneyMapData, Transfer } from "@/lib/types";
 
 /** Banks are rows, and money flows from left to right. Each column is one move further on. */
 
@@ -18,6 +18,13 @@ export type Flow = { id: string; from: string; to: string; amount: number; times
 
 const CASH = "CASH";
 const LIVE: Freeze["status"][] = ["STARTING", "ACTIVE", "UNDER_REVIEW"];
+
+/** An account that only sent money to the ones in the case. */
+function sender(id: string, transfers: Transfer[]): Account {
+  const transfer = transfers.find(({ from_account, to_account }) => id === from_account || id === to_account);
+  const bank = (transfer?.from_account === id ? transfer.from_bank : transfer?.to_bank) ?? null;
+  return { account_id: id, bank, role: "SENDER", connected: true, arrived: null, own: false };
+}
 
 export function layOut(data: MoneyMapData): { nodes: Placed[]; lanes: Lane[]; flows: Flow[] } {
   const flows = joinTransfers(data);
@@ -76,7 +83,7 @@ function depthsOf(flows: Flow[], accounts: Account[]): Map<string, number> {
   return depths;
 }
 
-function nodesOf({ accounts, freezes, cash_out }: MoneyMapData, flows: Flow[]): MapNode[] {
+function nodesOf({ accounts, freezes, transfers, cash_out }: MoneyMapData, flows: Flow[]): MapNode[] {
   const nodes = new Map<string, MapNode>();
   const frozenIn = (id: string, kind: Freeze["kind"]) =>
     freezes
@@ -84,13 +91,14 @@ function nodesOf({ accounts, freezes, cash_out }: MoneyMapData, flows: Flow[]): 
       .reduce((sum, freeze) => sum + freeze.amount, 0);
   for (const account of accounts) {
     const id = account.account_id;
-    const frozen = frozenIn(id, "PERMANENT");
+    const frozen = frozenIn(id, "PERMANENT") || (account.held ?? 0);
     nodes.set(id, { id, kind: "account", account, frozen, temporary: frozenIn(id, "TEMPORARY") });
   }
   for (const id of flows.flatMap((flow) => [flow.from, flow.to])) {
     if (nodes.has(id)) continue;
     if (id === CASH) nodes.set(id, { id, kind: "cash", amount: cash_out });
     else if (id.startsWith("hidden-")) nodes.set(id, { id, kind: "hidden", bank: id.slice("hidden-".length) });
+    else nodes.set(id, { id, kind: "account", account: sender(id, transfers), frozen: 0, temporary: 0 });
   }
   return [...nodes.values()];
 }

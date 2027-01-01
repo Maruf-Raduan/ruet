@@ -8,7 +8,7 @@ import { Page, Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
 import { Button } from "@/components/ui/button";
-import { formatTaka, formatTime } from "@/lib/format";
+import { formatTaka, formatTime, readable } from "@/lib/format";
 import { useCases } from "@/lib/queries";
 import type { CaseRow, Flag } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export default function CasesPage() {
         {(rows) => {
           if (rows.length > 0) return <CaseList rows={rows} />;
           if (!isFiltered) {
-            return <Empty title="No cases yet">A case appears here when one of your customers or accounts is in it.</Empty>;
+            return <Empty title="No cases yet">A case appears here by itself when one of your customers or accounts is in it.</Empty>;
           }
           return (
             <Empty title="No case matches these filters">
@@ -112,7 +112,8 @@ function CaseList({ rows }: { rows: CaseRow[] }) {
                     {row.bank}, {formatTime(row.opened_at)}, run {row.city_run_id}
                   </span>
                 </p>
-                <p className="mt-1 line-clamp-2">{row.what_happened.join(" ")}</p>
+                <p className="mt-1 line-clamp-2">{readable(row.what_happened[0])}</p>
+                <p className="font-medium">{row.what_happened[1]}</p>
               </div>
               {row.money.stolen > 0 && (
                 <div className="self-center">

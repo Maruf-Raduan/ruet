@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { formatDayTime, plainWords } from "@/lib/format";
+import { formatDayTime, plainWords, readable } from "@/lib/format";
 import { useChange } from "@/lib/queries";
 import type { Decision, Signal } from "@/lib/types";
 
@@ -33,20 +33,21 @@ export function decisionTitle({ subject, decision }: Decision): string {
 export function DecisionDetails({ decision, caseId, canCorrect }: { decision: Decision; caseId: number; canCorrect: boolean }) {
   const supporting = decision.signals.filter(({ weight }) => weight > 0);
   const opposing = decision.signals.filter(({ weight }) => weight < 0);
+  const isRelease = decision.decision.includes("RELEASE") || decision.decision === "KEEP_FREEZE";
   const used = decision.model_view?.corrections ?? [];
   return (
     <div className="space-y-4 px-3 pt-1">
       {decision.band && (
         <p>
-          The evidence is <strong className="font-semibold">{BANDS[decision.band]}</strong>
+          The evidence {isRelease ? "for lifting the freeze" : "of theft"} is <strong className="font-semibold">{BANDS[decision.band]}</strong>
           {decision.score !== null && `, with a score of ${decision.score}`}.
           {decision.model_view && ` The model found it ${MODEL_VIEWS[decision.model_view.view]}.`}
         </p>
       )}
       {decision.signals.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
-          <Signals title="Reasons for" signals={supporting} empty="None" />
-          <Signals title="Reasons against" signals={opposing} empty="None found" />
+          <Signals title={isRelease ? "Reasons to lift the freeze" : "Reasons to freeze"} signals={supporting} empty="None" />
+          <Signals title={isRelease ? "Reasons to keep it" : "Reasons not to freeze"} signals={opposing} empty="None found" />
         </div>
       )}
       <Texts title="What the model said" texts={decision.model_view?.reasons} />
@@ -91,7 +92,7 @@ function Signals({ title, signals, empty }: { title: string; signals: Signal[]; 
           <li key={signal.name + signal.reason} className="grid grid-cols-[2.5rem_minmax(0,1fr)]">
             <span className="font-medium text-muted-foreground">{signal.weight > 0 ? `+${signal.weight}` : `−${-signal.weight}`}</span>
             <span>
-              {signal.reason}
+              {readable(signal.reason)}
               {signal.evidence.length > 0 && <span className="text-sm text-muted-foreground"> ({signal.evidence.join(", ")})</span>}
             </span>
           </li>
@@ -108,7 +109,7 @@ function Texts({ title, texts = [] }: { title: string; texts?: string[] }) {
       <h4 className="font-semibold">{title}</h4>
       <ul className="max-w-[75ch] list-disc pl-5">
         {texts.map((text) => (
-          <li key={text}>{text}</li>
+          <li key={text}>{readable(text)}</li>
         ))}
       </ul>
     </section>

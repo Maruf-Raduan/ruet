@@ -5,7 +5,7 @@ import { Page, Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDayTime, plainWords } from "@/lib/format";
+import { formatDayTime, plainWords, readable } from "@/lib/format";
 import { useFailures } from "@/lib/queries";
 import type { Failures } from "@/lib/types";
 
@@ -38,7 +38,7 @@ function FailedSteps({ steps }: { steps: Failures["steps"] }) {
         {steps.map((step) => (
           <details key={step.id} className="group px-3 py-2">
             <summary className="cursor-pointer">
-              <span className="font-medium">{plainWords(step.name)}</span> {step.summary}
+              <span className="font-medium">{plainWords(step.name)}</span> {readable(step.summary)}
               <span className="ml-3 text-sm text-muted-foreground">
                 {formatDayTime(step.at)}, run {step.city_run_id}
                 {step.city_case_id && `, case ${step.city_case_id}`}

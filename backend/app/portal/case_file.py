@@ -143,9 +143,18 @@ class CaseFile:
                     "remains": self.trail_accounts.get(name, {}).get("remains"),
                     "type": details.get("type"), "owner": details.get("owner"),
                     "balance": details.get("balance"),
+                    "held": self._held(details) if role == "FROZEN" else 0,
                 }
             )  # fmt: skip
         return items
+
+    def _held(self, details: dict[str, Any]) -> int:
+        """What a request to lift a freeze is about. That freeze belongs to another case, or to
+        an earlier shift, so it comes from the account as the bank showed it."""
+        if self.case.outcome == "RELEASED":
+            return 0
+        live = [f for f in details.get("freezes") or [] if f.get("status") in LIVE]
+        return sum(freeze["amount"] for freeze in live)
 
     def _transfers(self) -> list[Item]:
         return [

@@ -1,19 +1,43 @@
+"use client";
+
+import { useState } from "react";
 import { Tag } from "@/components/page";
-import { formatTime, plainWords } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { formatTime, plainWords, readable } from "@/lib/format";
 import type { CaseDetail, TimelineItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DecisionDetails, decisionTitle } from "./decision";
 import { freezeStatusOf, outcomeOf } from "./labels";
+import { mainSteps } from "./main-steps";
 
 export function Timeline({ data, canCorrect }: { data: CaseDetail; canCorrect: boolean }) {
+  const [showsAll, setShowsAll] = useState(false);
+  const main = mainSteps(data);
+  const shown = showsAll ? data.timeline : main;
+  return (
+    <>
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="text-muted-foreground">Open a decision to see its reasons.</p>
+        {main.length < data.timeline.length && (
+          <Button variant="outline" size="sm" aria-pressed={showsAll} onClick={() => setShowsAll(!showsAll)}>
+            {showsAll ? "Show only the main steps" : `Show all ${data.timeline.length} steps`}
+          </Button>
+        )}
+      </div>
+      <Steps items={shown} data={data} canCorrect={canCorrect} />
+    </>
+  );
+}
+
+function Steps({ items, data, canCorrect }: { items: TimelineItem[]; data: CaseDetail; canCorrect: boolean }) {
   return (
     <ol>
-      {data.timeline.map((item, index) => (
-        <li key={index} className="grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2">
+      {items.map((item, index) => (
+        <li key={`${item.at}-${item.kind}-${item.decision_id ?? item.text}`} className="grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2">
           <time dateTime={item.at} className="pt-1.5 text-right text-muted-foreground">
             {formatTime(item.at)}
           </time>
-          <Marker item={item} isLast={index === data.timeline.length - 1} />
+          <Marker item={item} isLast={index === items.length - 1} />
           <div className="pt-1.5 pb-3">
             <Entry item={item} data={data} canCorrect={canCorrect} />
           </div>
@@ -46,7 +70,7 @@ function Entry({ item, data, canCorrect }: { item: TimelineItem; data: CaseDetai
               <Tag tone="moving">Corrected by an officer</Tag>
             </span>
           )}
-          <span className="mt-0.5 line-clamp-2 text-muted-foreground">{decision.reason}</span>
+          <span className="mt-0.5 line-clamp-2 text-muted-foreground">{readable(decision.reason)}</span>
         </summary>
         <DecisionDetails decision={decision} caseId={data.id} canCorrect={canCorrect} />
       </details>
@@ -71,7 +95,8 @@ function Result({ item }: { item: TimelineItem }) {
     );
   }
   if (item.kind === "CASE") return item.result && <span>: {outcomeOf(item.result).label.toLowerCase()}</span>;
-  if (item.kind === "MESSAGE") return item.result && <span className="block text-muted-foreground">{item.result}</span>;
+  if (item.is_reply) return <span className="text-muted-foreground">. Read it under Messages</span>;
+  if (item.kind === "MESSAGE") return item.result && <span className="block text-muted-foreground">{readable(item.result)}</span>;
   if (item.kind !== "ACTION") return null;
   return (
     <span className="ml-2">
@@ -81,10 +106,12 @@ function Result({ item }: { item: TimelineItem }) {
   );
 }
 
+const RESULTS: Record<string, string> = { AVAILABLE: "Answered", NONE: "They have none" };
+
 function actionResult(item: TimelineItem): string {
   if (item.result) {
     const reason = item.reason ? `: ${plainWords(item.reason).toLowerCase()}` : "";
-    return `${plainWords(item.result)}${reason}`;
+    return `${RESULTS[item.result] ?? plainWords(item.result)}${reason}`;
   }
   if (item.state === "RUNNING") return item.ready_at ? `Waiting, answer at ${formatTime(item.ready_at)}` : "Waiting";
   if (item.state === "DONE") return "Done";

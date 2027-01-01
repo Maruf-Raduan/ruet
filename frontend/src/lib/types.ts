@@ -152,13 +152,15 @@ export type CaseRow = {
 export type Account = {
   account_id: string;
   bank: string | null;
-  role: "SOURCE" | "TRAIL" | "FROZEN";
+  role: "SOURCE" | "TRAIL" | "FROZEN" | "SENDER";
   connected: boolean;
   arrived: number | null;
   own: boolean;
   type?: string | null;
   owner?: string | null;
   balance?: number | null;
+  /** In a request to lift a freeze: what is frozen in the account. */
+  held?: number;
 };
 
 export type Transfer = {
@@ -237,6 +239,9 @@ export type TimelineItem = {
   failed: boolean;
   own: boolean;
   reason?: string | null;
+  type?: string;
+  is_empty?: boolean;
+  is_reply?: boolean;
   state?: string;
   basis?: string | null;
   ready_at?: string | null;
@@ -244,7 +249,14 @@ export type TimelineItem = {
   subject?: string;
 };
 
-export type LinkedCase = { id: number; city_case_id: string; account_id: string; status: string; outcome: string | null };
+export type LinkedCase = {
+  id: number;
+  city_case_id: string;
+  kind: CaseRow["kind"];
+  account_id: string;
+  status: string;
+  outcome: string | null;
+};
 
 export type CaseDetail = CaseRow & {
   llm_cost_usd: string;

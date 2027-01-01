@@ -46,5 +46,5 @@ Open http://localhost:3000. `/api` goes to the backend on port 9000; set `BACKEN
 - AI tools: Claude Code with Claude Opus 5.6 wrote code, tests and docs, with the Superpowers plugin's skills
 - Models used by the service: Claude Haiku 5.5 and Claude Sonnet 5.6, with GPT-6 Luna and GPT-6.2 Sol as fallback
 - Backend: FastAPI, Uvicorn, SQLAlchemy, asyncpg, HTTPX, Pydantic, Anthropic SDK, OpenAI SDK, pypdf, pytest, pytest-asyncio, Ruff, uv
-- Frontend: Next.js, React, TypeScript, Tailwind CSS, shadcn/ui with Base UI, TanStack Query, React Flow, Lucide icons, Anek Bangla typeface
+- Frontend: Next.js, React, TypeScript, Tailwind CSS, shadcn/ui with Base UI, TanStack Query, React Flow, react-markdown with remark-gfm, Lucide icons, Anek Bangla typeface
 - Infrastructure: Docker, PostgreSQL, Caddy

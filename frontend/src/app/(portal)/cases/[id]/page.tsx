@@ -9,9 +9,9 @@ import { Timeline } from "@/components/case/timeline";
 import { Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { ApiError } from "@/lib/api";
-import { formatTaka, formatTime, formatUsd, plainWords } from "@/lib/format";
+import { formatTaka, formatTime, formatUsd, plainWords, readable } from "@/lib/format";
 import { useCase, useMe } from "@/lib/queries";
-import type { CaseDetail, CaseMessage } from "@/lib/types";
+import type { CaseDetail, CaseMessage, LinkedCase } from "@/lib/types";
 
 export default function CasePage() {
   const { id } = useParams<{ id: string }>();
@@ -33,21 +33,20 @@ export default function CasePage() {
             <>
               <Top data={data} />
               <section>
-                <h2 className="mb-2 text-lg font-semibold">Where the money went</h2>
-                <MoneyMap caseId={id} />
+                <h2 className="mb-2 text-lg font-semibold">{data.kind === "RELEASE" ? "The frozen money" : "Where the money went"}</h2>
+                <MoneyMap caseId={id} kind={data.kind} />
               </section>
               <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
                 <section>
                   <h2 className="mb-1 text-lg font-semibold">What the service did</h2>
-                  <p className="mb-2 text-muted-foreground">Open a decision to see its reasons.</p>
                   <Timeline data={data} canCorrect={me?.role === "OFFICER"} />
                 </section>
                 <div className="space-y-6">
-                  <LinkedCases data={data} />
+                  <LinkedCases linked={data.linked} />
                   <Messages messages={data.messages} />
                   {data.report_to_bank && (
                     <Side title="Report to the bank">
-                      <p className="whitespace-pre-wrap">{data.report_to_bank}</p>
+                      <p className="whitespace-pre-wrap">{readable(data.report_to_bank)}</p>
                     </Side>
                   )}
                 </div>
@@ -61,6 +60,7 @@ export default function CasePage() {
 }
 
 function Top({ data }: { data: CaseDetail }) {
+  const [story, now] = data.what_happened;
   return (
     <header>
       <p className="flex flex-wrap items-center gap-2">
@@ -74,8 +74,24 @@ function Top({ data }: { data: CaseDetail }) {
           Run {data.city_run_id}, opened {formatTime(data.opened_at)}
           {data.closed_at && `, closed ${formatTime(data.closed_at)}`}
         </span>
+        {data.linked.length > 0 && (
+          <span>
+            Linked with{" "}
+            {[...new Map(data.linked.map((one) => [one.id, one])).values()].map((one, index) => (
+              <span key={one.id}>
+                {index > 0 && ", "}
+                <Link href={`/cases/${one.id}`} className="font-semibold underline underline-offset-4">
+                  {one.city_case_id}
+                </Link>
+              </span>
+            ))}
+          </span>
+        )}
       </p>
-      <h1 className="mt-2 max-w-[62ch] text-[1.375rem] leading-snug font-semibold">{data.what_happened.join(" ")}</h1>
+      <h1 className="mt-2 max-w-[90ch] text-lg leading-snug">
+        {story && <span className="block">{readable(story)}</span>}
+        <span className="mt-1 block text-[1.375rem] font-semibold">{now}</span>
+      </h1>
       <div className="mt-4 grid items-start gap-x-10 gap-y-4 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         {data.money.stolen > 0 && (
           <>
@@ -107,18 +123,18 @@ function Side({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function LinkedCases({ data }: { data: CaseDetail }) {
-  if (data.linked.length === 0) return null;
+function LinkedCases({ linked }: { linked: LinkedCase[] }) {
   return (
     <Side title="Linked cases">
+      {linked.length === 0 && <p className="text-muted-foreground">No other case is about the same accounts.</p>}
       <ul className="space-y-1">
-        {data.linked.map((linked) => (
-          <li key={`${linked.id}-${linked.account_id}`}>
-            <Link href={`/cases/${linked.id}`} className="font-semibold underline underline-offset-4">
-              {linked.city_case_id}
+        {linked.map((one) => (
+          <li key={`${one.id}-${one.account_id}`}>
+            <Link href={`/cases/${one.id}`} className="font-semibold underline underline-offset-4">
+              {one.city_case_id}
             </Link>{" "}
-            also leads to {linked.account_id}
-            <span className="text-muted-foreground"> ({linked.outcome ? outcomeOf(linked.outcome).label.toLowerCase() : "open"})</span>
+            {one.kind === "RELEASE" ? "asks to lift the freeze on" : "follows stolen money to"} {one.account_id}
+            <span className="text-muted-foreground"> ({one.outcome ? outcomeOf(one.outcome).label.toLowerCase() : "open"})</span>
           </li>
         ))}
       </ul>
@@ -136,7 +152,7 @@ function Messages({ messages }: { messages: CaseMessage[] }) {
             <p className="text-sm text-muted-foreground">
               {headingOf(message)}, {formatTime(message.at)}
             </p>
-            <p className="whitespace-pre-wrap">{message.text || "No answer given."}</p>
+            <p className="whitespace-pre-wrap">{message.text || "Nothing to give."}</p>
             {message.files.length > 0 && <p className="text-sm text-muted-foreground">Files: {message.files.join(", ")}</p>}
           </li>
         ))}

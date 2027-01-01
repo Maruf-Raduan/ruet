@@ -18,7 +18,7 @@ const day = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
 });
-const taka = new Intl.NumberFormat("en-IN");
+const taka = new Intl.NumberFormat("en-US");
 
 export const formatTime = (iso: string) => time.format(new Date(iso));
 export const formatSeconds = (iso: string) => timeWithSeconds.format(new Date(iso));
@@ -40,3 +40,11 @@ export function plainWords(code: string): string {
 /** Whole city minutes from one moment to another. */
 export const minutesBetween = (from: string, to: string) =>
   Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000);
+
+/** Makes the service's own notes easier to read: 24266 Tk becomes 24,266 Tk, and
+ * POLICE_REPORT becomes police report. Never use it on what a customer wrote. */
+export const readable = (text: string) =>
+  text
+    .replace(/\b\d{4,}(?= (?:Tk|taka)\b)/gi, (digits) => taka.format(Number(digits)))
+    .replace(/\b[A-Z]{2,}(?:_[A-Z]+)+\b/g, (code) => code.replaceAll("_", " ").toLowerCase())
+    .replace(/(?<=Still missing: )[A-Z, a-z]+/, (names) => names.toLowerCase());

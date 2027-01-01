@@ -5,7 +5,7 @@ import { Page, Panel, Tag } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatSeconds, formatTime, plainWords } from "@/lib/format";
+import { formatSeconds, formatTime, plainWords, readable } from "@/lib/format";
 import { useActivity } from "@/lib/queries";
 
 export default function ActivityPage() {
@@ -41,7 +41,7 @@ export default function ActivityPage() {
                       <TableCell>{row.bank}</TableCell>
                       <TableCell>{plainWords(row.name)}</TableCell>
                       <TableCell className="whitespace-normal">
-                        {row.status === "FAILED" && <Tag tone="lost">Failed</Tag>} {row.summary}
+                        {row.status === "FAILED" && <Tag tone="lost">Failed</Tag>} {readable(row.summary)}
                       </TableCell>
                     </TableRow>
                   ))}

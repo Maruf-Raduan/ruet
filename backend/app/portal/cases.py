@@ -56,6 +56,7 @@ class CaseRow(BaseModel):
 class LinkedCase(BaseModel):
     id: int
     city_case_id: str
+    kind: str
     account_id: str
     status: str
     outcome: str | None
@@ -111,7 +112,7 @@ async def list_cases(
 async def show_case(case_id: int, viewer: DataViewer, sessions: Db) -> CaseDetail:
     async with sessions() as session:
         file, parts = await _one(session, viewer, case_id)
-        linked = await _linked(session, viewer, case_id)
+        linked = await _linked(session, viewer, file.case)
         corrections = await corrections_of(session, case_id)
     library = await documents_of_run(sessions, file.run.id)
     for decision in parts["decisions"]:
@@ -200,23 +201,35 @@ async def _one(session: AsyncSession, viewer: Viewer, case_id: int) -> Found:
     raise HTTPException(404, "No such case")
 
 
-async def _linked(session: AsyncSession, viewer: Viewer, case_id: int) -> list[LinkedCase]:
-    """Only those the viewer may open too."""
-    links = list(await session.scalars(select(CaseLink).where(CaseLink.case_id == case_id)))
-    cases = await session.scalars(select(Case).where(Case.id.in_([x.other_case_id for x in links])))
-    open_to_viewer = {
-        file.case.id: file.case
-        for file in await load_case_files(session, cases)
-        if visible_case(viewer, file.parts()) is not None
+async def _linked(session: AsyncSession, viewer: Viewer, case: Case) -> list[LinkedCase]:
+    """Cases about the same account. Only those the viewer may open too."""
+    stored = await session.scalars(select(CaseLink).where(CaseLink.case_id == case.id))
+    shared = {(link.other_case_id, link.account_id) for link in stored}
+    others = {
+        other.id: other
+        for other in await session.scalars(
+            select(Case).where(Case.run_id == case.run_id, Case.id != case.id).order_by(Case.id)
+        )
     }
+    # The case logic links thefts only. A request to lift a freeze belongs to the theft that
+    # froze the account, so we find that pair here.
+    for other in others.values():
+        if CaseKind.RELEASE in (case.kind, other.kind):
+            shared |= {(other.id, name) for name in _accounts_of(case) & _accounts_of(other)}
+    files = await load_case_files(session, [others[number] for number in {n for n, _ in shared}])
+    may_open = {file.case.id for file in files if visible_case(viewer, file.parts()) is not None}
     return [
         LinkedCase(
-            id=case.id, city_case_id=case.city_case_id, account_id=link.account_id,
-            status=case.status, outcome=case.outcome,
+            id=number, city_case_id=others[number].city_case_id, kind=others[number].kind,
+            account_id=account_id, status=others[number].status, outcome=others[number].outcome,
         )
-        for link in links
-        if (case := open_to_viewer.get(link.other_case_id))
+        for number, account_id in sorted(shared)
+        if number in may_open
     ]  # fmt: skip
+
+
+def _accounts_of(case: Case) -> set[str]:
+    return set((case.trail or {}).get("accounts", {})) | ({case.account_id} - {None})
 
 
 # Shaping
@@ -316,15 +329,18 @@ def _timeline(parts: dict[str, list[Item]]) -> list[Item]:
     """Built from parts that are already cut, in the order things happened."""
     items = list(parts["steps"])
     for message in parts["messages"]:
+        asked = message.get("asked", "").replace("_", " ").lower()
         texts = {
             "MESSAGE": "A customer wrote",
-            "ANSWER": "The caller answered",
+            "ANSWER": f"The caller's answer: {asked}",
             "REPLY": "We told the caller the result",
         }
+        has_nothing = message["kind"] == "ANSWER" and not message["text"]
         items.append(
             {"at": message["at"], "bank": message["bank"], "kind": "MESSAGE", "own": True,
-             "text": texts[message["kind"]], "failed": False,
-             "result": message.get("summary") or message["text"] or message.get("answer_status")}
+             "text": texts[message["kind"]], "failed": False, "is_empty": has_nothing,
+             "is_reply": message["kind"] == "REPLY",
+             "result": message.get("summary") or message["text"] or "Nothing to give"}
         )  # fmt: skip
     for decision in parts["decisions"]:
         items.append(
@@ -340,12 +356,13 @@ def _timeline(parts: dict[str, list[Item]]) -> list[Item]:
                  "result": freeze["status"], "failed": False}
             )  # fmt: skip
     order = ["CASE", "MESSAGE", "TRACE", "DECISION", "ACTION", "FREEZE"]
-    return sorted(
-        items,
-        key=lambda item: (
-            item["at"], item["text"] == "Case closed", order.index(item["kind"])
-        ),
-    )  # fmt: skip
+
+    def place(item: Item) -> tuple[datetime, int, int]:
+        """Within one minute a case ends with its decision, then our reply, then the closing."""
+        ending = 2 if item["text"] == "Case closed" else 1 if item.get("is_reply") else 0
+        return item["at"], ending, order.index(item["kind"])
+
+    return sorted(items, key=place)
 
 
 def _passages(viewer: Viewer, library: list[Document], decision: Item) -> list[Item]:

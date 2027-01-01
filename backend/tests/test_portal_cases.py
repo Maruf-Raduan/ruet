@@ -6,9 +6,10 @@ import httpx
 import pytest
 
 from app.db import Sessions
+from app.models import Case
 from app.portal.corrections import similar_corrections
 from app.portal.models import BankStatus
-from tests.portal_cases import Made, add_cases
+from tests.portal_cases import Made, add_cases, at
 from tests.portal_helpers import PASSWORD, browser, seeded_app, set_bank_status, signed_in
 from tests.test_cases import World
 
@@ -83,6 +84,29 @@ async def test_cases_of_other_banks_do_not_exist(portal: Portal) -> None:
     assert (await bcb.get(f"/api/cases/{portal.made.theft}")).json()["linked"] == []
     [link] = (await neon.get(f"/api/cases/{portal.made.theft}")).json()["linked"]
     assert (link["id"], link["account_id"]) == (portal.made.linked, "NB-2002")
+
+
+async def test_a_request_to_lift_a_freeze_is_linked_to_the_theft(portal: Portal) -> None:
+    made = portal.made
+    async with portal.sessions.begin() as session:
+        release = Case(run_id=made.run_id, city_case_id="C-3", kind="RELEASE", status="OPEN",
+                       lane="message:M-3", bank="NEON", customer_id="CU-3", reported_refs=[],
+                       account_id="NB-2002", opened_at=at(30))  # fmt: skip
+        session.add(release)
+        await session.flush()
+        number = release.id
+    neon, bcb = await portal.officer("NEON"), await portal.officer("BCB")
+    linked = (await neon.get(f"/api/cases/{number}")).json()["linked"]
+    assert {(one["id"], one["account_id"]) for one in linked} == {
+        (made.theft, "NB-2002"), (made.linked, "NB-2002"),
+    }  # fmt: skip
+    linked = (await neon.get(f"/api/cases/{made.theft}")).json()["linked"]
+    account = (await neon.get(f"/api/cases/{number}/money-map")).json()["accounts"][0]
+    assert (account["role"], account["held"]) == ("FROZEN", 23_000)
+    assert {(one["id"], one["kind"]) for one in linked} == {
+        (made.linked, "THEFT"), (number, "RELEASE"),
+    }  # fmt: skip
+    assert (await bcb.get(f"/api/cases/{made.theft}")).json()["linked"] == []
 
 
 async def test_case_numbers_flags_and_order(portal: Portal) -> None:

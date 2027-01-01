@@ -79,6 +79,9 @@ async def add_cases(sessions: Sessions) -> Made:
             ("OH-5005", "OHB", "Second Victim", "PERSONAL", 800),
         ):
             details = {"owner": owner, "type": kind, "balance": balance, "view": "FULL"}
+            if name == "NB-2002":
+                details["freezes"] = [{"amount": 23_000, "status": "ACTIVE"},
+                                      {"amount": 500, "status": "LAPSED"}]  # fmt: skip
             session.add(AccountNode(**ids, account_id=name, bank=bank, details=details))
         session.add(AccountNode(**ids, account_id="SK-4004", bank="SKY",
                                 details={"type": "PERSONAL", "view": "LIMITED"}))  # fmt: skip

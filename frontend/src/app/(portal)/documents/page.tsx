@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Markdown } from "@/components/markdown";
 import { Page, Panel, Tag, type Tone } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
 import { RunSelect } from "@/components/run-select";
@@ -141,7 +142,7 @@ function DocumentView({ id }: { id: number }) {
             <section className="mt-5">
               <h3 className="mb-2 font-semibold">Full text</h3>
               {data.text ? (
-                <p className="max-w-[75ch] leading-relaxed whitespace-pre-wrap">{data.text}</p>
+                <Markdown text={data.text} />
               ) : (
                 <p className="text-muted-foreground">The text is only in the PDF.</p>
               )}

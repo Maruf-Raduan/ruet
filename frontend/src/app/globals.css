@@ -161,3 +161,10 @@
   --xy-controls-button-color-hover: var(--foreground);
   --xy-controls-button-border-color: var(--border);
 }
+
+/* On a projector or a large screen people sit further away, so everything grows together. */
+@media (min-width: 1600px) {
+  html {
+    font-size: 118.75%;
+  }
+}
