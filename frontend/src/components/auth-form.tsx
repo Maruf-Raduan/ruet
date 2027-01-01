@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorNote } from "@/components/query-state";
@@ -93,5 +93,41 @@ export function AuthForm({ path, button, children }: { path: string; button: str
         {button}
       </Button>
     </form>
+  );
+}
+
+/** One button for each demo officer. Shows nothing unless the server offers demo sign in. */
+export function DemoLogin() {
+  const router = useRouter();
+  const client = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data: banks } = useQuery({ queryKey: ["demo-banks"], queryFn: () => api<string[]>("/auth/demo") });
+
+  async function signIn(bank: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const me = await api<Me>("/auth/demo", "POST", { bank });
+      client.clear();
+      client.setQueryData(["me"], me);
+      router.replace("/");
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Something went wrong. Try again.");
+      setBusy(false);
+    }
+  }
+
+  if (!banks?.length) return null;
+  return (
+    <div className="mt-6 space-y-3 border-t border-border pt-6">
+      <p className="text-sm text-muted-foreground">Try the demo, no password needed</p>
+      {error && <ErrorNote message={error} />}
+      {banks.map((bank) => (
+        <Button key={bank} variant="outline" disabled={busy} className="h-11 w-full" onClick={() => signIn(bank)}>
+          Sign in as {bank} officer
+        </Button>
+      ))}
+    </div>
   );
 }

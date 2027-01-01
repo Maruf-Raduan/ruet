@@ -5,6 +5,8 @@ from pydantic_settings import BaseSettings
 
 
 class PortalSettings(BaseSettings):
+    # One-click officer sign in, without a password. Only for a demo with made-up data.
+    demo_login: bool = False
     admin_email: str = ""
     admin_password: SecretStr = SecretStr("")
     bcb_officer_email: str = ""

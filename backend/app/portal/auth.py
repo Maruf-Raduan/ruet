@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import Sessions
 from app.portal.access import Viewer
+from app.portal.config import PortalSettings
 from app.portal.models import Bank, BankStatus, LoginSession, Role, User
 from app.portal.passwords import hash_password, password_matches
 from app.redis_store import RedisStore, store
@@ -159,6 +160,39 @@ async def log_in(form: Login, request: Request, response: Response, sessions: Db
         raise HTTPException(401, "Wrong email or password")
     assert user is not None
     await _failures.clear(key)
+    await _start_session(sessions, request, response, user.id)
+    return _me(_viewer(user))
+
+
+class DemoLogin(BaseModel):
+    bank: Literal["BCB", "NEON"]
+
+
+def _demo_officers() -> dict[str, str]:
+    """Bank code to the email of its demo officer. Empty unless DEMO_LOGIN is on."""
+    settings = PortalSettings()
+    if not settings.demo_login:
+        return {}
+    emails = {"BCB": settings.bcb_officer_email, "NEON": settings.neon_officer_email}
+    return {bank: email.strip().lower() for bank, email in emails.items() if email.strip()}
+
+
+@router.get("/demo")
+async def demo_banks() -> list[str]:
+    return list(_demo_officers())
+
+
+@router.post("/demo")
+async def demo_log_in(form: DemoLogin, request: Request, response: Response, sessions: Db) -> Me:
+    email = _demo_officers().get(form.bank)
+    user = None
+    if email:
+        async with sessions() as session:
+            user = await session.scalar(
+                select(User).where(User.email == email, User.role == Role.OFFICER)
+            )
+    if user is None:
+        raise HTTPException(404, "There is no demo sign in")
     await _start_session(sessions, request, response, user.id)
     return _me(_viewer(user))
 

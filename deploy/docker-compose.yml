@@ -36,6 +36,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://golden:${DB_PASSWORD:?}@db:5432/golden_hour
       REDIS_URL: redis://redis:6379/0
+      # Judges sign in as a bank officer with one click. All data is made up.
+      DEMO_LOGIN: "true"
     restart: unless-stopped
 
   # Started by deploy.sh as soon as the deployed version has the Next.js front end.
