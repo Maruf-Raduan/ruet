@@ -49,5 +49,5 @@
 6. Lifting a freeze needs a regular sender and a fitting amount. Owning the account is not enough.
 7. Code sets the outcome. The model only words it, and code rejects names, accounts or numbers that don't belong there.
 8. After a rule change, freezes are confirmed again under the new document, also in closed cases.
-9. Played D1 to D12 and test-1 to test-3, and reviewed by hand. See the table in [DECISIONS.md](DECISIONS.md).
-10. The weights are our judgement, and 14 problems are a small sample. Real cases will need other values.
+9. Played D1 to D12 and test-1 to test-3, and reviewed by hand. Not all were replayed after the last fixes. See the table in [DECISIONS.md](DECISIONS.md).
+10. The weights are our judgement, and 12 distinct problems are a small sample. Real cases will need other values.
