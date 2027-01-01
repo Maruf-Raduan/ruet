@@ -18,7 +18,7 @@ import "@xyflow/react/dist/style.css";
 import { useMemo } from "react";
 import { Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
-import { formatTaka, formatTime } from "@/lib/format";
+import { formatTaka, formatTimeNear } from "@/lib/format";
 import { useMoneyMap } from "@/lib/queries";
 import type { CaseRow, MoneyMapData } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,7 @@ const NO_PAYMENT: Record<CaseRow["kind"], string> = {
   RELEASE: "The payment appears when the service has decided which money the freeze is about.",
 };
 
-export function MoneyMap({ caseId, kind }: { caseId: string; kind: CaseRow["kind"] }) {
+export function MoneyMap({ caseId, kind, openedAt }: { caseId: string; kind: CaseRow["kind"]; openedAt: string }) {
   const map = useMoneyMap(caseId);
   return (
     <QueryState query={map}>
@@ -46,8 +46,8 @@ export function MoneyMap({ caseId, kind }: { caseId: string; kind: CaseRow["kind
           <Empty title="No payment traced yet">{NO_PAYMENT[kind]}</Empty>
         ) : (
           <>
-            <Drawing data={data} />
-            <TransferList data={data} />
+            <Drawing data={data} openedAt={openedAt} />
+            <TransferList data={data} openedAt={openedAt} />
           </>
         )
       }
@@ -55,8 +55,8 @@ export function MoneyMap({ caseId, kind }: { caseId: string; kind: CaseRow["kind
   );
 }
 
-function Drawing({ data }: { data: MoneyMapData }) {
-  const { nodes, edges, height } = useMemo(() => draw(data), [data]);
+function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
+  const { nodes, edges, height } = useMemo(() => draw(data, openedAt), [data, openedAt]);
   // The drawing uses fixed sizes, so on a projector it grows with the rest of the page.
   const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
   return (
@@ -86,7 +86,7 @@ function Drawing({ data }: { data: MoneyMapData }) {
   );
 }
 
-function draw(data: MoneyMapData) {
+function draw(data: MoneyMapData, openedAt: string) {
   const { nodes, lanes, flows } = layOut(data);
   const most = Math.max(...flows.map((flow) => flow.amount));
   const bands: LaneNode[] = lanes.map((lane) => ({
@@ -109,16 +109,16 @@ function draw(data: MoneyMapData) {
   const bottom = Math.max(...lanes.map((lane) => lane.y + lane.height));
   return {
     nodes: [...bands, ...boxes],
-    edges: flows.map((flow) => arrow(flow, most)),
+    edges: flows.map((flow) => arrow(flow, most, openedAt)),
     height: Math.min(560, Math.max(190, bottom + 24)),
   };
 }
 
 /** The more money, the thicker the arrow. */
-function arrow(flow: Flow, most: number): FlowEdge {
+function arrow(flow: Flow, most: number, openedAt: string): FlowEdge {
   const color = flow.toCash ? "var(--lost-fill)" : "var(--moving-fill)";
   const count = flow.times.length;
-  const time = formatTime(flow.times[0]);
+  const time = formatTimeNear(flow.times[0], openedAt);
   return {
     id: flow.id,
     source: flow.from,
@@ -224,17 +224,18 @@ function FrozenPart({ frozen, temporary, whole }: { frozen: number; temporary: n
   );
 }
 
-function TransferList({ data }: { data: MoneyMapData }) {
+function TransferList({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
   return (
     <details className="mt-2">
       <summary className="cursor-pointer text-muted-foreground">
-        {data.transfers.length === 1 ? "The payment" : `All ${data.transfers.length} payments`} and how we trace mixed money
+        {data.transfers.length === 1 ? "The payment" : `All ${data.transfers.length} payments`}
+        {data.assumption && " and how we trace mixed money"}
       </summary>
       {data.assumption && <p className="mt-2 max-w-[75ch]">{data.assumption}</p>}
       <ul className="mt-2 max-w-[75ch] divide-y border-y">
         {data.transfers.map((transfer) => (
-          <li key={transfer.ref} className="grid grid-cols-[3.5rem_7rem_minmax(0,1fr)] gap-2 py-1">
-            <span>{formatTime(transfer.at)}</span>
+          <li key={transfer.ref} className="grid grid-cols-[6.5rem_7rem_minmax(0,1fr)] gap-2 py-1">
+            <span>{formatTimeNear(transfer.at, openedAt)}</span>
             <span className="text-right font-medium">{formatTaka(transfer.amount)}</span>
             <span>
               {transfer.from_account ?? `unknown at ${transfer.from_bank}`} to{" "}

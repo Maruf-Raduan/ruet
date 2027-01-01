@@ -104,6 +104,10 @@ flowchart LR
 
 **Access is decided in one place.** Every data route depends on a check that reads the session, the user and the bank's status fresh from the database, so a suspension works at once. `portal/access.py` holds an allow list of the fields a bank sees of another bank's side. A new field is hidden until someone adds it. Some texts mix the sides, such as the reason for a freeze at one bank that quotes another bank's customer. Such a decision lists every bank it rests on, and the others get it without the free text. A bank can be registered once: a second sign-up for it is refused, because its approval would let a stranger in.
 
+**The case page shows the main steps first.** The service looks at a case again every few minutes, so most of a long timeline repeats itself. `components/case/main-steps.ts` keeps changed decisions, messages, actions and every failure. One button shows all steps. Nothing is removed on the server.
+
+**Linked cases come from two places.** The case logic links thefts that reach the same account. `portal/cases.py` also links a request to lift a freeze with the thefts that lead to that account. A viewer sees only links to cases they may open.
+
 **Secrets.** Passwords are stored as scrypt hashes, and sessions as hashes of a random cookie. A bank token is deleted from our records as soon as the bank is connected.
 
 ## Limits

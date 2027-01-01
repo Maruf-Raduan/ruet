@@ -17,7 +17,7 @@ export function Timeline({ data, canCorrect }: { data: CaseDetail; canCorrect: b
   return (
     <>
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="text-muted-foreground">Open a decision to see its reasons.</p>
+        {data.decisions.length > 0 && <p className="text-muted-foreground">Open a decision to see its reasons.</p>}
         {main.length < data.timeline.length && (
           <Button variant="outline" size="sm" aria-pressed={showsAll} onClick={() => setShowsAll(!showsAll)}>
             {showsAll ? "Show only the main steps" : `Show all ${data.timeline.length} steps`}

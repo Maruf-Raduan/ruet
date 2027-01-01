@@ -26,6 +26,10 @@ export const formatDay = (iso: string) => day.format(new Date(iso));
 export const formatDayTime = (iso: string) => `${formatDay(iso)}, ${formatTime(iso)}`;
 export const formatTaka = (amount: number) => `${taka.format(amount)} Tk`;
 
+/** The time, with the day in front if it isn't the day of `usual`. */
+export const formatTimeNear = (iso: string, usual: string) =>
+  formatDay(iso) === formatDay(usual) ? formatTime(iso) : `${formatDay(iso).slice(0, -5)}, ${formatTime(iso)}`;
+
 export function formatUsd(amount: string | number): string {
   const value = Number(amount);
   return `$${value.toFixed(value !== 0 && value < 1 ? 4 : 2)}`;

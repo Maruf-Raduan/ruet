@@ -34,7 +34,7 @@ export default function CasePage() {
               <Top data={data} />
               <section>
                 <h2 className="mb-2 text-lg font-semibold">{data.kind === "RELEASE" ? "The frozen money" : "Where the money went"}</h2>
-                <MoneyMap caseId={id} kind={data.kind} />
+                <MoneyMap caseId={id} kind={data.kind} openedAt={data.opened_at} />
               </section>
               <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
                 <section>
