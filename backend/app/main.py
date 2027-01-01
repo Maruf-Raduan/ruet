@@ -12,6 +12,8 @@ from app.config import Settings
 from app.db import create_engine, create_sessions, create_tables
 from app.ingest.api import router as events_router
 from app.masking import configure_logging
+from app.portal.api import router as portal_router
+from app.portal.seed import seed_portal
 from app.worker.worker import Worker
 
 
@@ -26,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         city = CityClient(settings.city_url, settings.city_key.get_secret_value())
         app.state.settings = settings
         app.state.sessions = create_sessions(engine)
+        await seed_portal(app.state.sessions)
         app.state.worker = Worker(app.state.sessions, city, settings.city_url)
         app.state.worker_task = asyncio.create_task(app.state.worker.run())
         try:
@@ -38,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Golden Hour", lifespan=lifespan)
     app.include_router(events_router)
+    app.include_router(portal_router)
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:
