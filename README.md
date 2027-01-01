@@ -10,7 +10,8 @@ One service for five banks. It reads customer messages, traces stolen money and 
 2. Register on http://localhost:12027 with the event URL `http://host.docker.internal:9000/events`.
 3. Copy `.env.example` to `.env` and set `CITY_KEY` to the key you get.
 4. Run `docker compose up -d --build`, then press "Check connection".
-5. Start a problem: `docker compose exec app python -m scripts.start_run test-1 --speed 9`
+5. Read the bank documents once: `docker compose exec app python -m scripts.prepare_rules`. This takes about a minute and $1, and prints every difference from our reading by hand.
+6. Start a problem: `docker compose exec app python -m scripts.start_run test-1 --speed 9`
 
 An optional `.env.local` overrides `.env`. A new Test Runner container gives a new key.
 
@@ -34,6 +35,6 @@ This lints and runs every test file side by side, each with its own test databas
 
 - AI tools: Claude Code with Claude Opus 5.6 wrote code, tests and docs, with the Superpowers plugin's skills
 - Models used by the service: Claude Haiku 5.5 and Claude Sonnet 5.6, with GPT-6 Luna and GPT-6.2 Sol as fallback
-- Backend: FastAPI, Uvicorn, SQLAlchemy, asyncpg, HTTPX, Pydantic, Anthropic SDK, OpenAI SDK, pytest, pytest-asyncio, Ruff, uv
+- Backend: FastAPI, Uvicorn, SQLAlchemy, asyncpg, HTTPX, Pydantic, Anthropic SDK, OpenAI SDK, pypdf, pytest, pytest-asyncio, Ruff, uv
 - Frontend: React, Vite, TypeScript
 - Infrastructure: Docker, PostgreSQL

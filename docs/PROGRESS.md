@@ -25,3 +25,16 @@
 8. Prices come from the official pages and live in `pricing.py`.
 9. Checked with real calls: a mixed-language message, a PDF, and a forced outage that reached OpenAI. An instruction hidden in the message was ignored.
 10. All 42 tests pass. Limit: when Claude hangs, a small call waits up to two timeouts before the fallback.
+
+## Step 3: bank rules and money trace
+
+1. A script fetches all 97 documents, reads the scan with the strong model and stores everything. Unchanged documents cost nothing the second time.
+2. The strong model turns each document into rules of one fixed shape, with the exact passage.
+3. Plain checks catch a passage or a document id that isn't in the document.
+4. Code picks the rule in force. FC-02 fails because its issuer has no authority, not because of its id.
+5. A rule change is stored for its run only.
+6. Compared with the tables in `CITY_NOTES.md`: 0 differences, after one prompt fix for NB-C14.
+7. New finding: NB-C16 raises the usual monthly total of students to 60,000 Tk until 31 January 2027, if the money goes on to a university.
+8. The trace follows money forward, splits it, stops at cash, and never carries more than was stolen.
+9. Accounts are looked up in parallel rounds and saved as nodes and edges in Postgres.
+10. All 68 tests pass, with made-up data. Reading all documents has cost $1.56 so far, including repeats.

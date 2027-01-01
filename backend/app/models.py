@@ -4,12 +4,22 @@ The city reuses run ids (R-1 comes again with every new container), so every tab
 points to our own `runs.id`, never to the city's run id.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -163,3 +173,64 @@ class LlmCall(Base):
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=0)
     latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Document(Base):
+    """A bank document. `run_id` is set only when a rule change brought it in that run."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("run_id", "document_id", postgresql_nulls_not_distinct=True),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("runs.id"))
+    document_id: Mapped[str] = mapped_column(String(40))
+    issuer: Mapped[str] = mapped_column(String(100))
+    title: Mapped[str] = mapped_column(Text)
+    issued: Mapped[date]
+    effective: Mapped[date]
+    replaces: Mapped[str | None] = mapped_column(String(40))
+    # The document this one withdrew in the run. Not the same as `replaces`.
+    withdraws: Mapped[str | None] = mapped_column(String(40))
+    text: Mapped[str] = mapped_column(Text)
+    pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    # What the strong model read in it, as rules/schemas.Extraction. Empty until it was read.
+    extraction: Mapped[dict[str, Any] | None]
+
+
+class AccountNode(Base):
+    """An account as we last saw it in a run. The phone number is not kept."""
+
+    __tablename__ = "account_nodes"
+    __table_args__ = (UniqueConstraint("run_id", "account_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    account_id: Mapped[str] = mapped_column(String(30))
+    bank: Mapped[str] = mapped_column(String(10))
+    details: Mapped[dict[str, Any]]
+    seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class TransferEdge(Base):
+    """A transfer between two accounts. An account is empty when its bank hides it."""
+
+    __tablename__ = "transfer_edges"
+    __table_args__ = (
+        UniqueConstraint("run_id", "ref"),
+        Index("ix_edges_from", "run_id", "from_account"),
+        Index("ix_edges_to", "run_id", "to_account"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    ref: Mapped[str] = mapped_column(String(30))
+    at: Mapped[datetime]
+    amount: Mapped[int]
+    from_account: Mapped[str | None] = mapped_column(String(30))
+    from_bank: Mapped[str] = mapped_column(String(10))
+    to_account: Mapped[str | None] = mapped_column(String(30))
+    to_bank: Mapped[str] = mapped_column(String(10))
+    memo: Mapped[str | None] = mapped_column(Text)

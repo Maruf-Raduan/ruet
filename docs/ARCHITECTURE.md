@@ -26,6 +26,11 @@ flowchart LR
 | `worker/handlers.py` | What to do for each kind of event |
 | `city/client.py` | The only module that calls the city: types, limits, timeouts, retries |
 | `llm/` | The only door to an LLM: quoting, schemas, retry, fallback, cost |
+| `rules/extract.py` | Strong model: document to rules. Plain checks catch invented passages |
+| `rules/select.py` | Plain code: which rule is in force, following City Notice 1 |
+| `rules/library.py` | Documents and rules in Postgres, with the rule changes of each run |
+| `trace/follow.py` | Pure code: follow stolen money forward through a graph |
+| `trace/lookup.py` | Look accounts up in parallel and save them as nodes and edges |
 | `records/recorder.py` | The one way to write a step |
 | `masking.py` | Hide phone numbers and secrets in logs and steps |
 | `models.py` | Tables |
@@ -49,6 +54,12 @@ flowchart LR
 | Other 4xx | Refused | Don't repeat. Record the reason |
 
 **LLM calls.** Claude first, one quick retry, then OpenAI, but only after a timeout, rate limit or server error. If nothing works, the caller gets an `LlmFailure` and takes the safe path. Outside text is sent as JSON in a data tag, with every angle bracket escaped, and the model has no tools. Each attempt is saved in `llm_calls` with its cost.
+
+**Bank rules are data.** The strong model reads each document once, into one fixed shape. Code picks the rule in force: valid issuer, own bank, already effective, not replaced, circular over manual, then later date. A topic (freeze, temporary freeze, confirm, release, channel) is decided separately, so a circular about temporary freezes leaves the normal freeze rule alone. A document from an unknown issuer fails the issuer check, and can't replace a real one. A rule change is stored with its run id, and other runs never see it.
+
+**The money graph is in Postgres, not in a graph database.** Accounts are nodes and transfers are edges. One case touches a few dozen accounts, which fits in memory, and one database keeps recovery simple.
+
+**Mixed money needs an assumption.** Payments of up to 5% of the stolen money come out of the account's own money while it lasts. Every other payment carries the stolen money first. Each step carries at most the stolen money still there. We chose this because people buy groceries while stolen money passes through, and a shop should not join the trail for that. Every trace states the assumption.
 
 **Secrets.** A bank token is deleted from our records as soon as the bank is connected.
 
