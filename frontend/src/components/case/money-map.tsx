@@ -90,6 +90,8 @@ function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
         elementsSelectable={false}
         zoomOnScroll={false}
         preventScrolling={false}
+        // Otherwise the map takes the space bar from the whole page, also from the decisions below.
+        panActivationKeyCode={null}
       >
         <Controls showInteractive={false} position="bottom-left" orientation="horizontal" />
       </ReactFlow>

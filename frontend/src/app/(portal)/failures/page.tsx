@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Page, Panel } from "@/components/page";
 import { Empty, QueryState } from "@/components/query-state";
@@ -17,7 +18,7 @@ export default function FailuresPage() {
       <QueryState query={failures} loading="Loading the failures">
         {({ steps, llm_calls }) =>
           steps.length + llm_calls.length === 0 ? (
-            <Empty title="Nothing has failed" />
+            <Empty title="Nothing has failed">Every step and every LLM call worked.</Empty>
           ) : (
             <div className="space-y-6">
               {steps.length > 0 && <FailedSteps steps={steps} />}
@@ -37,9 +38,13 @@ function FailedSteps({ steps }: { steps: Failures["steps"] }) {
       <Panel className="divide-y">
         {steps.map((step) => (
           <details key={step.id} className="group px-3 py-2">
-            <summary className="cursor-pointer">
-              <span className="font-medium">{plainWords(step.name)}</span> {readable(step.summary)}
-              <span className="ml-3 text-sm text-muted-foreground">
+            <summary className="grid cursor-pointer list-none grid-cols-[1.25rem_1.25rem_minmax(0,1fr)] gap-x-2">
+              <ChevronRight aria-hidden className="mt-0.5 size-4 text-muted-foreground group-open:rotate-90" />
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 text-lost" />
+              <span>
+                <span className="font-semibold">{plainWords(step.name)}.</span> {readable(step.summary)}
+              </span>
+              <span className="col-start-3 text-sm text-muted-foreground">
                 {formatDayTime(step.at)}, run {step.city_run_id}
                 {step.city_case_id && `, case ${step.city_case_id}`}
                 {step.bank && `, ${step.bank}`}
