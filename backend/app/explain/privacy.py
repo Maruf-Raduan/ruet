@@ -1,0 +1,49 @@
+"""Checks a text before it goes to a caller: nothing about anybody else, no invented numbers."""
+
+import re
+import unicodedata
+
+_ACCOUNT = re.compile(r"\b[A-Z]{2}-\d{3,}\b")
+_PHONE = re.compile(r"01[\dX]{3}-?\d{6}")
+_NUMBER = re.compile(r"\d[\d,]*")
+SMALL_NUMBER = 100  # Counts, minutes and clock times are not worth checking
+
+
+def plain_digits(text: str) -> str:
+    """Bangla and other digits become 0 to 9."""
+    return "".join(
+        str(unicodedata.digit(char)) if char.isdigit() and not char.isascii() else char
+        for char in text
+    )
+
+
+def numbers_in(text: str) -> set[int]:
+    found = (match.replace(",", "") for match in _NUMBER.findall(plain_digits(text)))
+    return {int(number) for number in found if number}
+
+
+def problems_in(
+    text: str, *, own_accounts: set[str], other_names: set[str], allowed_numbers: set[int]
+) -> list[str]:
+    plain = plain_digits(text)
+    problems = []
+    foreign = {name for name in _ACCOUNT.findall(plain) if not name.startswith("TX-")}
+    if foreign - own_accounts:
+        problems.append("names an account of somebody else")
+    if _PHONE.search(plain):
+        problems.append("contains a phone number")
+    if any(name.lower() in plain.lower() for name in other_names if len(name) > 3):
+        problems.append("names another person")
+    without_ids = re.sub(r"\b[A-Z]{1,3}-[\w-]+", "", plain)
+    unknown = {n for n in numbers_in(without_ids) if n >= SMALL_NUMBER} - allowed_numbers
+    if unknown:
+        problems.append("contains a number that isn't in the facts")
+    return problems
+
+
+def script_problem(text: str, language: str) -> str | None:
+    """Banglish and English use Latin letters, and Bangla mostly its own."""
+    bangla = sum(1 for char in text if "\u0980" <= char <= "\u09ff")
+    latin = sum(1 for char in text if char.isascii() and char.isalpha())
+    wrong = latin > bangla if language == "BANGLA" else bangla > 0
+    return f"is not written properly in {language}" if wrong else None
