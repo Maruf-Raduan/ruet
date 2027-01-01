@@ -21,6 +21,11 @@ class EvidencePool:
     police_reports: list[str] = field(default_factory=list)  # Only ones that match the records
     approvals: dict[str, int] = field(default_factory=dict)  # Id to approved amount
 
+    @property
+    def everything(self) -> list[str]:
+        check = [self.account_check] if self.account_check else []
+        return [*self.traces, *check, *self.statements, *self.police_reports, *self.approvals]
+
     def ids_for(self, kind: Evidence, amount: int) -> list[str]:
         match kind:
             case Evidence.TRACE:
@@ -87,7 +92,7 @@ def _check_freeze_rule(
     rule = found.rule
     if asked_before and rule.may_split is False:
         return Verdict(found, note="The bank takes only one request for an account in a case")
-    needed = list(rule.evidence)
+    needed = list(rule.evidence) or [Evidence.TRACE]  # No trace, no freeze, whatever it says
     if rule.approval_above is not None and amount > rule.approval_above:
         needed.append(Evidence.APPROVAL)
     missing = [kind for kind in needed if not pool.ids_for(kind, amount)]
@@ -143,6 +148,11 @@ def check_confirm(
     if found is None:
         return Verdict(None, note=f"{bank} has no rule in force to confirm a freeze")
     needed = list(found.rule.evidence)
+    if not needed:
+        # The rule doesn't say which proof, so it is the proof that a new freeze would need.
+        freeze_rule = book.rule_for(bank, Topic.FREEZE, amount)
+        needed = list(freeze_rule.rule.evidence) if freeze_rule else []
+        needed = needed or [Evidence.TRACE]
     if found.rule.approval_above is not None and amount > found.rule.approval_above:
         needed.append(Evidence.APPROVAL)
     missing = [kind for kind in needed if not pool.ids_for(kind, amount)]

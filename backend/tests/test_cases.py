@@ -243,6 +243,44 @@ async def test_a_lost_answer_is_looked_up_and_never_sent_again(world: World) -> 
     assert states == {"RUNNING"} and len(ids) == len(set(ids)) == len(world.city.started)
 
 
+async def test_freeze_that_timed_out_is_checked_with_the_bank(world: World) -> None:
+    """The bank got the request, but the city shows no action for it."""
+    send = world.city.start_action
+
+    async def times_out(run: str, case: str, request: Any, key: str) -> ActionStarted:
+        if request.type == "REQUEST_FREEZE":
+            raise CityOutcomeUnknown(504, "BANK_TIMEOUT", "")
+        return await send(run, case, request, key)
+
+    world.city.start_action = times_out  # type: ignore[method-assign]
+    await world.report()
+    world.city.start_action = send  # type: ignore[method-assign]
+    world.city.freezes["FZ-1"] = SimpleNamespace(
+        kind="PERMANENT", status="ACTIVE", amount=20_000, basis="DOC-1"
+    )
+    listed = {"account_id": MULE, "amount": 20_000, "basis": "DOC-1", "status": "ACCEPTED",
+              "freeze_id": "FZ-1", "kind": "PERMANENT"}  # fmt: skip
+    await world.finish("LIST_REQUESTS", requests=[listed])
+    assert not world.city.requests("REQUEST_FREEZE")  # Never sent a second time
+    await world.tell_story()
+    assert world.city.closed["K-1"].outcome == "RECOVERED"
+
+
+async def test_freeze_that_never_reached_the_bank_is_sent_again(world: World) -> None:
+    send = world.city.start_action
+
+    async def times_out(run: str, case: str, request: Any, key: str) -> ActionStarted:
+        if request.type == "REQUEST_FREEZE":
+            raise CityOutcomeUnknown(504, "BANK_TIMEOUT", "")
+        return await send(run, case, request, key)
+
+    world.city.start_action = times_out  # type: ignore[method-assign]
+    await world.report()
+    world.city.start_action = send  # type: ignore[method-assign]
+    await world.finish("LIST_REQUESTS", requests=[])
+    assert len(world.city.requests("REQUEST_FREEZE")) == 1
+
+
 async def test_an_action_saved_before_a_crash_is_finished(world: World) -> None:
     """The process died after saving the action and before sending it."""
     await world.report()

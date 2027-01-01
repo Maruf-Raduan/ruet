@@ -44,6 +44,14 @@ def _freeze_requests(work: CaseWork, account_id: str) -> list:
     return [a for a in work.actions if a.type == "REQUEST_FREEZE" and a.account_id == account_id]
 
 
+def _proof_was_missing(work: CaseWork, action_type: str, subject: str) -> bool:
+    """The bank wanted more than its document says. Believe the bank and send all we have."""
+    return any(
+        (a.result or {}).get("reason") in ("EVIDENCE_MISSING", "POLICE_REPORT_REQUIRED")
+        for a in work.rejected(action_type, subject)
+    )
+
+
 def still_to_freeze(work: CaseWork, judged: JudgedAccount) -> int:
     """Stolen money in the account that no freeze or running request covers yet."""
     pending = sum(
@@ -80,6 +88,8 @@ async def plan_freeze(work: CaseWork, judged: JudgedAccount) -> Verdict | None:
         only_temporary=judged.band is Band.MEDIUM, asked_before=bool(taken),
     )  # fmt: skip
     for number, request in enumerate(verdict.requests, start=len(earlier)):
+        if _proof_was_missing(work, "REQUEST_FREEZE", account_id):
+            request.evidence = judged.pool.everything
         await work.start(request, f"{account_id}-{number}")
     if Evidence.APPROVAL in verdict.missing:
         await _ask_approval(work, judged, amount)
@@ -119,6 +129,8 @@ async def settle_freeze(work: CaseWork, freeze: Freeze, band: Band, pool: Eviden
         verdict = check_confirm(work.book, freeze.bank, freeze.freeze_id, freeze.amount, pool)
         rejected = len(work.rejected("CONFIRM_FREEZE", freeze.freeze_id))
         if verdict.confirm and rejected < MAX_REJECTIONS:
+            if _proof_was_missing(work, "CONFIRM_FREEZE", freeze.freeze_id):
+                verdict.confirm.evidence = pool.everything
             await work.start(verdict.confirm, f"{freeze.freeze_id}-{len(earlier)}")
             return
         if Evidence.APPROVAL in verdict.missing:

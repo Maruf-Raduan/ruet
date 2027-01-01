@@ -11,6 +11,7 @@ from app.understand.schemas import AnswerReading, FileFacts, Understanding
 NUMBERS = """
 People write Bangla, Banglish (Bangla in Latin letters) or English, often in broken sentences.
 Bangla digits are numbers. "85 hajar" or "৮৫ হাজার" is 85000, "1 lakh" is 100000, "12k" is 12000.
+"duibar" means twice. It is a number of payments, not an amount.
 Leave out amounts that were only promised, such as a lottery prize.
 """
 STORIES = """

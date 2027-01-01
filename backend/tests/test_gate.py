@@ -101,6 +101,14 @@ def test_confirm_uses_the_freeze_rule_when_there_is_no_rule_of_its_own() -> None
     assert bare.missing == [Evidence.CALLER_STATEMENT]
 
 
+def test_unspecified_proof_falls_back_to_the_freeze_rule() -> None:
+    rules = book(rule(Topic.FREEZE, Evidence.TRACE, Evidence.CALLER_STATEMENT), rule(Topic.CONFIRM))
+    found = check_confirm(rules, "BCB", "FZ-1", 900, FULL).confirm
+    assert found and found.evidence == ["TX-1", "ST-1"]
+    no_trace = check_freeze(book(rule(Topic.FREEZE)), "BCB", "BC-1", 900, EvidencePool(), NOON)
+    assert no_trace.missing == [Evidence.TRACE]
+
+
 def test_release_says_what_is_missing() -> None:
     rules = book(rule(Topic.RELEASE, Evidence.ACCOUNT_CHECK, Evidence.CALLER_STATEMENT))
     assert check_release(rules, "BCB", "FZ-1", 9, FULL, "why").release
