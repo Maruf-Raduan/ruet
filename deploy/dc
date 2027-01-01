@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# docker compose with the server's settings. Example: ~/golden-hour/src/deploy/dc ps
+export ENV_FILE="$HOME/golden-hour/.env"
+exec docker compose --env-file "$ENV_FILE" -f "$(dirname "$0")/docker-compose.yml" "$@"
