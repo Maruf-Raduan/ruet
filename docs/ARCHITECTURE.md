@@ -25,6 +25,7 @@ flowchart LR
 | `worker/catch_up.py` | Fetch missed events from the city's inbox |
 | `worker/handlers.py` | What to do for each kind of event |
 | `city/client.py` | The only module that calls the city: types, limits, timeouts, retries |
+| `llm/` | The only door to an LLM: quoting, schemas, retry, fallback, cost |
 | `records/recorder.py` | The one way to write a step |
 | `masking.py` | Hide phone numbers and secrets in logs and steps |
 | `models.py` | Tables |
@@ -46,6 +47,8 @@ flowchart LR
 | 429, 503, no connection | It did not happen | Send it again with the same `Idempotency-Key` |
 | 504, lost answer, other 5xx | It may have happened | Repeat only lookups and harmless requests. For an action, raise `CityOutcomeUnknown`, and the caller checks `LIST_REQUESTS` first |
 | Other 4xx | Refused | Don't repeat. Record the reason |
+
+**LLM calls.** Claude first, one quick retry, then OpenAI, but only after a timeout, rate limit or server error. If nothing works, the caller gets an `LlmFailure` and takes the safe path. Outside text is sent as JSON in a data tag, with every angle bracket escaped, and the model has no tools. Each attempt is saved in `llm_calls` with its cost.
 
 **Secrets.** A bank token is deleted from our records as soon as the bank is connected.
 

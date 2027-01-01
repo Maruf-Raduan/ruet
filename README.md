@@ -2,7 +2,7 @@
 
 One service for five banks. It reads customer messages, traces stolen money and asks the right bank to freeze it. Built for the RUET Byte City hackathon, Mission 02.
 
-**Status:** step 1, the foundation. Events are received, stored once and worked through, and banks connect. There is no fraud logic yet.
+**Status:** see [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Run it
 
@@ -20,9 +20,9 @@ Restart the backend with `docker compose restart app`. It continues where it sto
 
     docker compose up -d db
     cd backend
-    uv run pytest
+    uv run python scripts/check.py
 
-Test files can run side by side if each process has its own `TEST_DATABASE`.
+This lints and runs every test file side by side, each with its own test database. To check both LLM providers with real calls: `docker compose exec app python -m scripts.check_llm`
 
 ## Layout
 
@@ -33,7 +33,7 @@ Test files can run side by side if each process has its own `TEST_DATABASE`.
 ## Credits
 
 - AI tools: Claude Code with Claude Opus 5.6 wrote code, tests and docs, with the Superpowers plugin's skills
-- Models used by the service: none yet
-- Backend: FastAPI, Uvicorn, SQLAlchemy, asyncpg, HTTPX, Pydantic, pytest, pytest-asyncio, Ruff, uv
+- Models used by the service: Claude Haiku 5.5 and Claude Sonnet 5.6, with GPT-6 Luna and GPT-6.2 Sol as fallback
+- Backend: FastAPI, Uvicorn, SQLAlchemy, asyncpg, HTTPX, Pydantic, Anthropic SDK, OpenAI SDK, pytest, pytest-asyncio, Ruff, uv
 - Frontend: React, Vite, TypeScript
 - Infrastructure: Docker, PostgreSQL
