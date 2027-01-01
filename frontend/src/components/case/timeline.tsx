@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight, Gavel } from "lucide-react";
 import { useState } from "react";
 import { Tag } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -33,12 +34,12 @@ function Steps({ items, data, canCorrect }: { items: TimelineItem[]; data: CaseD
   return (
     <ol>
       {items.map((item, index) => (
-        <li key={`${item.at}-${item.kind}-${item.decision_id ?? item.text}`} className="grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2">
-          <time dateTime={item.at} className="pt-1.5 text-right text-muted-foreground">
+        <li key={`${item.at}-${item.kind}-${item.decision_id ?? item.text}`} className="grid grid-cols-[2.75rem_1.75rem_minmax(0,1fr)] gap-x-2">
+          <time dateTime={item.at} className={cn("text-right", item.kind === "DECISION" ? "pt-2.5 font-semibold" : "pt-1 text-sm text-muted-foreground")}>
             {formatTime(item.at)}
           </time>
           <Marker item={item} isLast={index === items.length - 1} />
-          <div className="pt-1.5 pb-3">
+          <div className="pt-1 pb-1.5">
             <Entry item={item} data={data} canCorrect={canCorrect} />
           </div>
         </li>
@@ -47,14 +48,25 @@ function Steps({ items, data, canCorrect }: { items: TimelineItem[]; data: CaseD
   );
 }
 
+/** A decision has a large sign on the line, and every other step only a dot. */
 function Marker({ item, isLast }: { item: TimelineItem; isLast: boolean }) {
-  const fill = item.failed ? "bg-lost-fill" : item.kind === "DECISION" ? "bg-primary" : item.kind === "FREEZE" ? "bg-frozen-fill" : "bg-input";
   return (
     <span aria-hidden className="relative flex justify-center">
       {!isLast && <span className="absolute top-3 -bottom-3 w-px bg-input" />}
-      <span className={cn("relative mt-2.5 rounded-full", fill, item.kind === "DECISION" ? "size-3" : "mt-3 size-2")} />
+      {item.kind === "DECISION" ? (
+        <span className="relative mt-1.5 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Gavel className="size-4" />
+        </span>
+      ) : (
+        <span className={cn("relative mt-2 size-2 rounded-full", dotOf(item))} />
+      )}
     </span>
   );
+}
+
+function dotOf(item: TimelineItem): string {
+  if (item.failed) return "bg-lost-fill";
+  return item.kind === "FREEZE" ? "bg-frozen-fill" : "bg-input";
 }
 
 function Entry({ item, data, canCorrect }: { item: TimelineItem; data: CaseDetail; canCorrect: boolean }) {
@@ -62,23 +74,26 @@ function Entry({ item, data, canCorrect }: { item: TimelineItem; data: CaseDetai
     const decision = data.decisions.find(({ id }) => id === item.decision_id);
     if (!decision) return null;
     return (
-      <details className="rounded-md border bg-card open:pb-3">
-        <summary className="cursor-pointer px-3 py-2">
-          <span className="font-semibold">{decisionTitle(decision)}</span>
-          {decision.corrections.length > 0 && (
-            <span className="ml-2">
-              <Tag tone="moving">Corrected by an officer</Tag>
-            </span>
-          )}
-          <span className="mt-0.5 line-clamp-2 text-muted-foreground">{readable(decision.reason)}</span>
+      <details className="group my-1 rounded-md border border-l-4 border-l-primary bg-card open:pb-3">
+        <summary className="flex cursor-pointer list-none items-start gap-2 px-3 py-2 hover:bg-accent/40">
+          <ChevronRight aria-hidden className="mt-0.5 size-5 shrink-0 group-open:rotate-90" />
+          <span className="min-w-0">
+            <span className="text-base font-semibold">{decisionTitle(decision)}</span>
+            {decision.corrections.length > 0 && (
+              <span className="ml-2">
+                <Tag tone="moving">Corrected by an officer</Tag>
+              </span>
+            )}
+            <span className="mt-0.5 line-clamp-2">{readable(decision.reason)}</span>
+          </span>
         </summary>
         <DecisionDetails decision={decision} caseId={data.id} canCorrect={canCorrect} />
       </details>
     );
   }
   return (
-    <p>
-      <span className="font-medium">{item.text}</span>
+    <p className={cn("text-sm", item.failed ? "font-medium" : "text-muted-foreground")}>
+      {item.text}
       {item.kind === "FREEZE" && ` at ${item.bank}`}
       <Result item={item} />
     </p>
@@ -95,13 +110,13 @@ function Result({ item }: { item: TimelineItem }) {
     );
   }
   if (item.kind === "CASE") return item.result && <span>: {outcomeOf(item.result).label.toLowerCase()}</span>;
-  if (item.is_reply) return <span className="text-muted-foreground">. Read it under Messages</span>;
-  if (item.kind === "MESSAGE") return item.result && <span className="block text-muted-foreground">{readable(item.result)}</span>;
+  if (item.is_reply) return <span>. Read it under Messages</span>;
+  if (item.kind === "MESSAGE") return item.result && <span className="block max-w-[75ch]">{readable(item.result)}</span>;
   if (item.kind !== "ACTION") return null;
   return (
     <span className="ml-2">
       <Tag tone={item.failed ? "lost" : "quiet"}>{actionResult(item)}</Tag>
-      {item.basis && <span className="ml-2 text-sm text-muted-foreground">Basis {item.basis}</span>}
+      {item.basis && <span className="ml-2">Basis {item.basis}</span>}
     </span>
   );
 }
