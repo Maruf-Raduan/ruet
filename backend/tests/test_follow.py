@@ -119,6 +119,14 @@ def test_remaining_money_is_never_more_than_the_balance() -> None:
     assert follow_money(graph(moves, {"M1": 7_000}), [moves[0]]).accounts["M1"].remains == 7_000
 
 
+def test_frozen_money_stays_where_it_is() -> None:
+    moves = [move("T1", 0, "V", "M", 10_000), move("T2", 5, "M", CASH, 4_000)]
+    ledgers = graph(moves, {"M": 10_000})
+    assert follow_money(ledgers, moves[:1]).cash_out == 4_000
+    held = follow_money(ledgers, moves[:1], holds={"M": [(moves[0].at, 10_000)]})
+    assert (held.cash_out, held.accounts["M"].remains) == (0, 10_000)
+
+
 def test_two_reported_transfers_are_followed_together() -> None:
     moves = [
         move("T1", 0, "V", "M1", 10_000),

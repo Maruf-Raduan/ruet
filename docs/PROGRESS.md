@@ -38,3 +38,16 @@
 8. The trace follows money forward, splits it, stops at cash, and never carries more than was stolen.
 9. Accounts are looked up in parallel rounds and saved as nodes and edges in Postgres.
 10. All 68 tests pass, with made-up data. Reading all documents has cost $1.56 so far, including repeats.
+
+## Step 4: fraud decisions and case handling
+
+1. Every event and a timer call `advance(case)`. It looks at the stored state and starts only what is missing, so repeats and restarts do no harm.
+2. Messages, answers and PDFs become structured claims. Code compares every claim with the bank records.
+3. Each account on the trail is judged alone, by weighted signals. Only unclear ones go to the strong model, which can move them by one band.
+4. The policy gate turns the rule in force into ready requests, or names what is missing. It knows no bank by name.
+5. A freeze request that timed out is checked with `LIST_REQUESTS` first. Before this fix, D8 froze 75,000 Tk where 50,000 was stolen.
+6. Lifting a freeze needs a regular sender and a fitting amount. Owning the account is not enough.
+7. Code sets the outcome. The model only words it, and code rejects names, accounts or numbers that don't belong there.
+8. After a rule change, freezes are confirmed again under the new document, also in closed cases.
+9. Played D1 to D12 and test-1 to test-3, and reviewed by hand. See the table in [DECISIONS.md](DECISIONS.md).
+10. The weights are our judgement, and 14 problems are a small sample. Real cases will need other values.

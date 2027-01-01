@@ -9,11 +9,14 @@ Each step carries at most the stolen money that is still in the account.
 
 import heapq
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from app.trace.graph import CASH, Graph, Transfer
 
 SMALL_SHARE = 0.05
 MAX_ACCOUNTS = 40
+
+Holds = dict[str, list[tuple[datetime, int]]]  # Account to (frozen since, amount)
 
 ASSUMPTION = (
     "Where stolen and own money mix, payments of up to 5% of the stolen money come out of the "
@@ -76,11 +79,14 @@ class Trail:
 
 
 def follow_money(
-    graph: Graph, reported: list[Transfer], stop_at: frozenset[str] = frozenset()
+    graph: Graph,
+    reported: list[Transfer],
+    stop_at: frozenset[str] = frozenset(),
+    holds: Holds | None = None,
 ) -> Trail:
     """Follow the reported transfers of one victim. The trail ends at cash, at `stop_at`
     (such as honest shops), at the victim, and at accounts we haven't loaded, which go
-    into `missing`."""
+    into `missing`. Stolen money that `holds` names as frozen can't leave any more."""
     trail = Trail(reported[0].from_account, sum(transfer.amount for transfer in reported))
     own_money: dict[str, int] = {}
     stolen_refs = {transfer.ref for transfer in reported}
@@ -134,7 +140,12 @@ def follow_money(
             continue
         assert transfer.from_account is not None
         account = trail.accounts[transfer.from_account]
-        in_account = account.arrived - account.left
+        frozen = sum(
+            amount
+            for since, amount in (holds or {}).get(account.account_id, [])
+            if since <= transfer.at
+        )
+        in_account = account.arrived - account.left - frozen
         if in_account <= 0:
             continue
         own = own_money[account.account_id]

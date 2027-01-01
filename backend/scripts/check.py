@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BACKEND = Path(__file__).parent.parent
-WORKERS = 4
+WORKERS = 2  # Each loads two SDKs. Four ran a 16 GB laptop out of memory
 
 
 def run(name: str, *command: str) -> bool:

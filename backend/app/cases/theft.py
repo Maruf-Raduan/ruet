@@ -10,17 +10,16 @@ from app.assess.signals import Claims, Signal, band_of, score, shifted, theft_si
 from app.assess.weights import BAND_ORDER, Band
 from app.cases import freezes as plan
 from app.cases.claim import VerifiedClaim, police_report_ids, verify_claim
-from app.cases.closing import CaseResult, close_case, is_last_chance
+from app.cases.closing import RESULT_TYPES, CaseResult, close_case, is_last_chance
 from app.cases.freezes import JudgedAccount
 from app.cases.judging import judge_once
 from app.cases.linking import link_cases
 from app.cases.work import CaseWork
 from app.city.schemas import FullAccount
 from app.rules.schemas import Evidence
-from app.trace.follow import AccountTrail, Trail
+from app.trace.follow import AccountTrail, Holds, Trail
 from app.trace.lookup import MoneyTracer
 
-RESULT_TYPES = ("REQUEST_FREEZE", "CONFIRM_FREEZE", "RELEASE_FREEZE", "ESCALATE")
 SHOWN_TRANSFERS = 30
 
 
@@ -62,7 +61,11 @@ async def advance_theft(work: CaseWork) -> list[int]:
 
     claims = _claims(work, claim)
     await _ask_early(work, claim, claims)
-    trail = await tracer.trace(claim.transfers, lambda name: _is_honest(tracer, work, name))
+    holds: Holds = {}
+    for freeze in work.live_freezes():
+        if freeze.status != "STARTING":
+            holds.setdefault(freeze.account_id, []).append((freeze.made_at, freeze.amount))
+    trail = await tracer.trace(claim.transfers, lambda name: _is_honest(tracer, work, name), holds)
     await _save_trail(work, trail)
     others, newly_linked = await link_cases(work, set(trail.accounts))
 
