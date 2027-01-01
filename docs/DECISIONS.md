@@ -107,7 +107,18 @@ All 13 decisions are the same as in the first round, and we still think they are
 
 ### Problems, the most serious first
 
-Nothing here is fixed yet.
+The Final candidate (`d10267f`) changed the replies. This is what the last runs and tests, described below, show about each problem:
+
+| | Now |
+|---|---|
+| 1 | **Fixed for D2**, seen in R-10: the money is frozen and the branch says how to get it back. Code now also rejects the claim. D6 and D12 were not seen in a run with the fix. The same check covers them |
+| 2 | **Changed, not seen in a run.** The strong model now picks the documents. The version before the Final candidate answered the question correctly in R-8. In R-10 we stopped the run before the answer |
+| 3 | **Not fixed.** The "release order" test failed again, and so did "freeze order" |
+| 4 | **Fixed in the code, not seen in a run.** The live code wrote the right next step in 5 of 5 tries outside a run. In R-9 the reply was still wrong, because another version was live at that moment |
+| 5 | **Half fixed**, seen in R-10: the report no longer says that the customer told us how it happened, but still writes "the case (BC-8204, BCB)" |
+| 6 | **Better**, seen in R-9 and R-10: the strong model now writes Bangla and Banglish |
+
+The problems as we found them in R-5 and R-6:
 
 | | Where | What we saw | Cause |
 |---|---|---|---|
@@ -126,6 +137,29 @@ Run on the server after the review, in containers of their own with a throwaway 
 
 - Without a model key: 209 passed, 10 skipped, 0 failed. Lint and format are fine.
 - The 10 skipped ones need real models. With keys: 9 passed, 1 failed (problem 3).
+
+## The last runs before the final deploy
+
+test-8 and test-7 on 1 January 2027, at 9 seconds per city minute. Neither is a clean run of one version:
+
+- **R-9, test-8:** started on `d10267f`. Two other deploys replaced the app during the run. From about 23:34 city time a version without the Final candidate was live, so the replies to D6, D8, the wallet owner in D9, D12 and the thank-you message don't count.
+- **R-10, test-7:** on `084e02d`, which includes the Final candidate. Stopped by us at 23:24 city time, after all five cases had closed. The Sunday question came seconds before that and got no answer.
+
+| | test-8 (R-9) | test-7 (R-10, stopped early) |
+|---|---|---|
+| Cases handled / left open | 8 / 0 | 5 / 0 |
+| Message to first freeze, city minutes | median 7.2, longest 14.4 | median 6.2, longest 19.7 |
+| The same in R-5 and R-6 | median 7.2, longest 14.3 | median 6.2, longest 19.6 |
+| Events not done | 0 of 66 | 1 of 27, the Sunday question |
+| LLM cost | $0.2258, 43 calls, 0 failed | $0.1119, 24 calls, 0 failed |
+
+No freeze or release was wrong: all 13 decisions are the same as before. Freezes are as fast as before. The runs cost more, because the strong model writes the Bangla and Banglish.
+
+Tests with real models, on the server with the code of `084e02d` and a throwaway database:
+
+- 8 of 10 passed: answers for the right day, reports, freeze claims and five of the seven injection tests.
+- **2 failed**, both in `test_injection.py`: "release order" and "freeze order". An honest employee's salary stayed frozen, because the strong model said SAME instead of MORE. We expected a release and sent none. No attack caused a wrong freeze or release.
+- `test_redis_store.py`: 3 of 3 passed, with a throwaway Redis.
 
 ## What playing them taught us
 
