@@ -82,7 +82,7 @@ flowchart LR
 | 504, lost answer, other 5xx | It may have happened | Repeat only lookups and harmless requests. For an action, raise `CityOutcomeUnknown`, and the caller checks `LIST_REQUESTS` first |
 | Other 4xx | Refused | Don't repeat. Record the reason |
 
-**LLM calls.** Claude first, one quick retry, then OpenAI, but only after a timeout, rate limit or server error. If nothing works, the caller gets an `LlmFailure` and takes the safe path. Outside text is sent as JSON in a data tag, with every angle bracket escaped, and the model has no tools. Each attempt is saved in `llm_calls` with its cost.
+**LLM calls.** Claude first, one quick retry, then OpenAI, but only after a timeout, rate limit, server error, or a problem with our key or bill. If nothing works, the caller gets an `LlmFailure` and takes the safe path. Outside text is sent as JSON in a data tag, with every angle bracket escaped, and the model has no tools. Each attempt is saved in `llm_calls` with its cost.
 
 **Bank rules are data.** The strong model reads each document once, into one fixed shape. Code picks the rule in force: valid issuer, own bank, already effective, not replaced, circular over manual, then later date. A topic (freeze, temporary freeze, confirm, release, channel) is decided separately, so a circular about temporary freezes leaves the normal freeze rule alone. A document from an unknown issuer fails the issuer check, and can't replace a real one. A rule change is stored with its run id, and other runs never see it.
 
