@@ -53,6 +53,7 @@ shown=0
 until grep -q '^DEPLOY ' <<<"${log:-}"; do
   sleep 2
   log=$(server 'cat ~/golden-hour/deploy.log' 2>/dev/null) || continue
+  [ -n "$log" ] || continue
   tail -n "+$((shown + 1))" <<<"$log"
   shown=$(wc -l <<<"$log")
 done
