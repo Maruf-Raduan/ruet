@@ -61,7 +61,7 @@ Start a problem on the server:
     cd backend
     uv run python scripts/check.py
 
-This lints and runs every test file side by side, each with its own test database. To check both LLM providers with real calls: `docker compose exec app python -m scripts.check_llm`
+This lints and runs every test file side by side, each with its own test database. To check both LLM providers with real calls: `docker compose exec app python -m scripts.check_llm`. To attack the real models with orders in messages and payment notes (about $1, no Docker): `uv run --env-file ../.env pytest -s tests/test_injection.py`
 
 ## Work on the front end
 
