@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CaseState, FlagTags, outcomeOf } from "@/components/case/labels";
-import { MoneyBar, NOT_STOLEN } from "@/components/case/money-bar";
+import { FlagTags, outcomeOf } from "@/components/case/labels";
+import { Figure, MoneyBar, MoneyFigures } from "@/components/case/money-bar";
 import { MoneyMap } from "@/components/case/money-map";
 import { Timeline } from "@/components/case/timeline";
 import { Panel } from "@/components/page";
@@ -19,7 +19,7 @@ export default function CasePage() {
   const { data: me } = useMe();
   const missing = query.error instanceof ApiError && query.error.status === 404;
   return (
-    <main className="min-w-0 flex-1 space-y-6 px-6 py-5">
+    <main className="min-w-0 flex-1 space-y-5 px-6 py-4">
       {missing ? (
         <Empty title="No such case">
           None of your customers or accounts is in a case with this number.{" "}
@@ -61,6 +61,8 @@ export default function CasePage() {
 
 function Top({ data }: { data: CaseDetail }) {
   const [story, now] = data.what_happened;
+  const money = { money: data.money, isOpen: data.status === "OPEN", judgedStolen: data.judged_stolen };
+  const held = data.accounts.reduce((sum, account) => sum + (account.held ?? 0), 0);
   return (
     <header>
       <p className="flex flex-wrap items-center gap-2">
@@ -68,7 +70,6 @@ function Top({ data }: { data: CaseDetail }) {
           Cases
         </Link>
         <span className="font-semibold">{data.city_case_id}</span>
-        <CaseState row={data} />
         <FlagTags row={data} />
         <span className="text-muted-foreground">
           Run {data.city_run_id}, opened {formatTime(data.opened_at)}
@@ -92,29 +93,26 @@ function Top({ data }: { data: CaseDetail }) {
         {story && <span className="block">{readable(story)}</span>}
         <span className="mt-1 block text-[1.375rem] font-semibold">{now}</span>
       </h1>
-      <div className="mt-4 grid items-start gap-x-10 gap-y-4 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-        {data.money.stolen > 0 && (
-          <>
-            <Figure label={data.judged_stolen ? "Stolen" : NOT_STOLEN} value={formatTaka(data.money.stolen)} />
-            {data.judged_stolen ? (
-              <MoneyBar money={data.money} isOpen={data.status === "OPEN"} judgedStolen large />
-            ) : (
-              <span />
-            )}
-          </>
+      <Panel className="mt-3">
+        <dl className="flex flex-wrap divide-x">
+          <Figure label="Outcome">{data.status === "OPEN" ? "Still open" : outcomeOf(data.outcome ?? "Closed").label}</Figure>
+          <MoneyFigures {...money} />
+          {held > 0 && (
+            <Figure label="Frozen in the account" fill="bg-frozen-fill">
+              {formatTaka(held)}
+            </Figure>
+          )}
+          <div className="ml-auto">
+            <Figure label="LLM cost">{formatUsd(data.llm_cost_usd)}</Figure>
+          </div>
+        </dl>
+        {data.judged_stolen && data.money.stolen > 0 && (
+          <div className="px-4 pb-3">
+            <MoneyBar {...money} />
+          </div>
         )}
-        <Figure label="LLM cost" value={formatUsd(data.llm_cost_usd)} />
-      </div>
+      </Panel>
     </header>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-muted-foreground">{label}</p>
-      <p className="text-2xl leading-tight font-semibold whitespace-nowrap">{value}</p>
-    </div>
   );
 }
 

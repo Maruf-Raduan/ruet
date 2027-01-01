@@ -66,6 +66,7 @@ function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
     // As wide as the page, and as high as that needs: up to 1.25 times its own size, and one
     // screen at most unless the text would get too small.
     <Panel
+      className="w-full"
       style={{
         aspectRatio: `${width} / ${height}`,
         maxHeight: `min(${(height * 1.25) / 16}rem, max(95dvh, ${(height * 0.85) / 16}rem))`,
@@ -90,7 +91,7 @@ function Drawing({ data, openedAt }: { data: MoneyMapData; openedAt: string }) {
         zoomOnScroll={false}
         preventScrolling={false}
       >
-        <Controls showInteractive={false} position="top-right" orientation="horizontal" />
+        <Controls showInteractive={false} position="bottom-left" orientation="horizontal" />
       </ReactFlow>
     </Panel>
   );
