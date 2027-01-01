@@ -67,6 +67,7 @@ async def _understand(services: Services, run: Run, event: InboxEvent) -> Messag
         read_message(services.llm, payload["text"], payload["transfer_ref"], link),
         read_files(services.llm, services.city, run.city_run_id, attachments, link),
     )
+    is_read = not isinstance(understanding, LlmFailure)
     if isinstance(understanding, LlmFailure):
         understanding = without_model(payload["transfer_ref"], bool(attachments))
     if payload["transfer_ref"] and understanding.intent not in NEEDS_NO_SECOND_LOOK:
@@ -77,7 +78,8 @@ async def _understand(services: Services, run: Run, event: InboxEvent) -> Messag
     message = Message(
         run_id=run.id, message_id=payload["id"], bank=payload["bank"],
         customer=payload["customer"], text=payload["text"],
-        transfer_ref=payload["transfer_ref"], understanding=understanding.model_dump(),
+        transfer_ref=payload["transfer_ref"], 
+        understanding={**understanding.model_dump(), "is_read": is_read},
         files=files, city_time=event.city_time,
     )  # fmt: skip
     async with services.sessions.begin() as session:

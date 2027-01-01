@@ -49,4 +49,5 @@ async def main() -> None:
         await asyncio.gather(*[one(problem) for problem in options.problems])
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
