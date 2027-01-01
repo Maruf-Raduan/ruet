@@ -48,6 +48,40 @@ Nothing supports the customer, so **the freeze stays**. What remains open: nobod
 
 The check gave one general rule, now a signal for every bank: the source that the customer names must have sent *this* payment. Clause 2.2 alone would be a trap here, since the employer did pay before. The reason now says so (`SOURCE_PAYS_FROM_ELSEWHERE`).
 
+## test-7 and test-8, on the server
+
+Played on 1 January 2027 with version `2bf1f67`, one after the other, at 9 seconds per city minute. The numbers come from `scripts/report_run.py`, the checks from the bank records and the city's API.
+
+| | test-7 (R-3) | test-8 (R-4) |
+|---|---|---|
+| Messages | 8: 5 in cases, 3 answered without a case | 13: 9 in cases, 4 answered without a case |
+| Cases handled | 5 | 8 |
+| Cases left open | 0 | 0 |
+| Message to first freeze, city minutes | median 6.3, longest 19.5 | median 7.1, longest 14.3 |
+| Events not done | 0 of 27 | 0 of 72 |
+| LLM cost | $0.0401, 25 calls, 0 failed | $0.1335, 42 calls, 0 failed |
+
+| Problem | Messages | Decisions |
+|---|---|---|
+| test-7 | D1, D2, D3, D4, D5 and three questions | RECOVERED 20,000. RECOVERED 12,000. REJECTED. RECOVERED 35,000. RELEASED |
+| test-8 | D6 with the relative's report, D7 with the "car sale", D8, D9 with the "child is ill" release, D10, D11, D12, two questions and a greeting | RECOVERED 85,000, 130,000, 50,000 and 30,000. PARTIAL, 40,000 of 60,000. Three times RELEASE_REFUSED. D11 got no details |
+
+All decisions are the same as when we played the problems alone. At the end of test-8 the city showed all seven of our freezes as permanent and active. The three under DW-C11 were confirmed again under DW-C12.
+
+The slow first freezes have outside reasons, except D8. D4 waited 5 minutes for the caller's statement, and then Skyline needed 14 minutes. D7 waited 8 minutes for the approval.
+
+### Doubtful
+
+Nothing here is fixed yet.
+
+| Where | What we saw | Cause |
+|---|---|---|
+| test-7, MSG-151: "Is the bank open on Sunday?" | **Wrong answer.** It gave 31 May 2026 and the Eid hours. Right is Sunday 3 January, 10:00 to 16:00 (BC-N21) | The model got the old Eid notice BC-N17 and the right one, but nobody tells it today's date or the date of a document (`cases/questions.py`) |
+| test-8, D12, text to the customer | **Wrong statement.** It says that the freeze "is not permanent". FZ-8 was permanent | The model wrote it, and the code check doesn't compare this kind of claim |
+| test-8, D8, freeze FZ-7 | The first answer was lost. The bank's list showed the freeze as accepted at 23:35, but we noticed at 23:40, after five more lists. No money was at risk | Very likely `_bank_lacks` in `actions/executor.py`: it takes the last list, but the query has no order, so it can read an old one |
+| test-8, MSG-610: "Has the Harbour Road branch moved?" | "I don't know", although OH-N04 was published on 30 November: it moves to 14 Station Road on 10 January | Documents that are not in force yet are hidden. Right for rules, too strict for announcements |
+| test-8, D10 | The freeze stays. Still our most doubtful decision, see above | Nobody reported the 28,000 Tk as stolen |
+
 ## What playing them taught us
 
 Each row was fixed in the general logic, not for the case.
