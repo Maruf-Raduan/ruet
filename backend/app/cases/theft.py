@@ -16,11 +16,13 @@ from app.cases.judging import judge_once
 from app.cases.linking import link_cases
 from app.cases.work import CaseWork
 from app.city.schemas import FullAccount
+from app.portal.corrections import similar_corrections
 from app.rules.schemas import Evidence
 from app.trace.follow import AccountTrail, Holds, Trail
 from app.trace.lookup import MoneyTracer
 
 SHOWN_TRANSFERS = 30
+NOTHING_READ = "No model could read what the caller says, so nothing is frozen for good yet"
 
 
 @dataclass
@@ -185,7 +187,10 @@ async def _judge(
         sender_band=max(senders, key=BAND_ORDER.index) if senders else None,
         other_victims=other_victims, usual=usual,
     )  # fmt: skip
-    code_band = band = band_of(signals)
+    code_band = band_of(signals)
+    if code_band is Band.HIGH and not _caller_was_read(work):
+        code_band = Band.MEDIUM
+    band = code_band
     view = None
     if code_band is Band.MEDIUM:
         facts = {
@@ -203,13 +208,23 @@ async def _judge(
             "city_time": work.now.isoformat(),
         }
         question = "Is this account part of the theft that the caller reports?"
-        view = await judge_once(work, account.account_id, question, facts, signals)
+        corrections = await similar_corrections(
+            work.services.sessions, account.bank, {s.name for s in signals}, work.case.id
+        )
+        view = await judge_once(work, account.account_id, question, facts, signals, corrections)
         band = shifted(band, view["shift"])
     return Judgement(
         JudgedAccount(account, details, band, _pool(work, picture.claim, account),
                       ends_trail=_is_honest(tracer, work, account.account_id)),
         signals, code_band, view,
     )  # fmt: skip
+
+
+def _caller_was_read(work: CaseWork) -> bool:
+    """False while every model is down. Then the records alone never justify a lasting freeze."""
+    return any(m.understanding.get("is_read", True) for m in work.messages) or any(
+        s.reading for s in work.statements
+    )
 
 
 def _told(work: CaseWork) -> list[str]:
@@ -263,7 +278,10 @@ async def _record(work: CaseWork, judgement: Judgement) -> None:
         decision = "NO_FREEZE"
         alternatives.append("Freezing anyway: a wrong freeze hurts an innocent person")
     elif verdict is None:
-        covered = work.live_freezes(judged.account_id) or work.unfinished("REQUEST_FREEZE")
+        running = [
+            a for a in work.unfinished("REQUEST_FREEZE") if a.account_id == judged.account_id
+        ]
+        covered = work.live_freezes(judged.account_id) or running
         decision = "FREEZE" if covered else "NOTHING_LEFT"
     elif verdict.requests:
         decision = "FREEZE"
@@ -284,6 +302,7 @@ async def _record(work: CaseWork, judgement: Judgement) -> None:
         documents=[verdict.rule.basis] if verdict and verdict.rule else [],
         evidence=judged.trail.evidence,
         doubts=(view["doubts"] if view else [])
+        + ([] if _caller_was_read(work) else [NOTHING_READ])
         + ([f"About {remains} Tk of stolen money is an estimate"] if remains else []),
         alternatives=alternatives,
     )  # fmt: skip
