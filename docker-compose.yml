@@ -35,5 +35,23 @@ services:
       - "9000:9000"
     restart: unless-stopped
 
+  web:
+    build: ./frontend
+    restart: unless-stopped
+
+  # The front door: /api/*, /events and /health go to app, everything else to web.
+  caddy:
+    image: caddy:2-alpine
+    depends_on: [app, web]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
 volumes:
   db-data:
+  caddy-data:

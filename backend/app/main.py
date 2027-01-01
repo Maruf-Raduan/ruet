@@ -1,12 +1,10 @@
-"""Builds the app: event API, worker and, when built, the front end."""
+"""Builds the app: event API and worker."""
 
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.city.client import CityClient
@@ -49,6 +47,4 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await session.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    if Path(settings.frontend_dist).is_dir():
-        app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
     return app

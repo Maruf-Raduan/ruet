@@ -12,6 +12,9 @@ flowchart LR
     Handlers --> Client[city/client] -- requests --> City
     Handlers --> Recorder[records/recorder] --> DB
     Client -- missed events --> Worker
+    Browser[Browser] --> Caddy
+    Caddy -- pages --> Web[Next.js]
+    Caddy -- /api --> Portal[portal API] --> DB
 ```
 
 ## Modules in `backend/app`
@@ -36,6 +39,8 @@ flowchart LR
 | `models.py` | Tables |
 
 ## Decisions
+
+**Two services behind one address.** Caddy sends `/api/*`, `/events` and `/health` to FastAPI and the rest to Next.js. In development a Next.js rewrite does the same. The browser sees one origin, so the httpOnly session cookie works without CORS. Next.js only draws pages: every rule and every access check is in FastAPI, and Next.js has no API routes or server actions.
 
 **The inbox table is the queue.** An event is saved before we answer 200, and stays `PENDING` until its work is done. A crash can't lose it. The price is that a handler can run twice, so handlers must be repeatable.
 

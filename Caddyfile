@@ -1,0 +1,11 @@
+# One address for the browser and the city. SITE_ADDRESS is a host name in production,
+# which also turns on HTTPS. The default is plain HTTP.
+{$SITE_ADDRESS::80} {
+	@backend path /api/* /events /health
+	handle @backend {
+		reverse_proxy app:9000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
